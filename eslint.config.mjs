@@ -32,6 +32,10 @@ export default [
               sourceTag: 'type:app',
               onlyDependOnLibsWithTags: ['type:core', 'type:parsers'],
             },
+            {
+              sourceTag: 'type:tool',
+              onlyDependOnLibsWithTags: ['type:core', 'type:parsers'],
+            },
           ],
         },
       ],

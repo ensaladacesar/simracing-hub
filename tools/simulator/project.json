@@ -1,0 +1,13 @@
+{
+  "name": "simulator",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/simulator/src",
+  "projectType": "application",
+  "tags": ["type:tool"],
+  "targets": {
+    "start": {
+      "command": "tsx src/main.ts",
+      "options": { "cwd": "tools/simulator" }
+    }
+  }
+}
