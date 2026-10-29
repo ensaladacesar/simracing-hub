@@ -1,0 +1,22 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2015",
+    "module": "esnext",
+    "lib": ["es2020", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "paths": {
+      "@simracing/telemetry-core": ["./packages/telemetry-core/src/index.ts"],
+      "@simracing/parsers": ["./packages/parsers/src/index.ts"]
+    }
+  },
+  "exclude": ["node_modules", "tmp"]
+}
