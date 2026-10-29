@@ -1,1 +1,42 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: dark;
+  --bg: #0d0f12;
+  --panel: #16191e;
+  --track: #2a2f37;
+  --text: #e6e9ee;
+  --muted: #8a919c;
+  --accent: #ff9100;
+  --red: #ff1744;
+  --green: #00e676;
+  --blue: #2979ff;
+  --yellow: #ffd600;
+  --purple: #d500f9;
+  --font-digits: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

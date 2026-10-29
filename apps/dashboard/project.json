@@ -60,6 +60,10 @@
         "development": {
           "buildTarget": "dashboard:build:development"
         }
+      },
+      "options": {
+        "proxyConfig": "apps/dashboard/proxy.conf.json",
+        "host": "0.0.0.0"
       }
     },
     "test": {

@@ -1,0 +1,42 @@
+<header>
+  <h1>SimRacing Hub</h1>
+  <app-game-selector />
+  <app-connection-status />
+</header>
+
+<main [class.idle]="telemetry.stale()">
+  <app-shift-lights class="lights" [rpm]="rpm()" [rpmMax]="rpmMax()" />
+
+  <section class="panel tach">
+    <app-tachometer [rpm]="rpm()" [rpmMax]="rpmMax()" [gear]="frame()?.gear" />
+  </section>
+
+  <section class="panel speed">
+    <app-speedometer [kmh]="kmh()" />
+  </section>
+
+  <section class="panel pedals">
+    <h2>Pedales</h2>
+    <app-pedals
+      [throttle]="frame()?.throttle"
+      [brake]="frame()?.brake"
+      [clutch]="frame()?.clutch"
+      [handbrake]="frame()?.handbrake"
+    />
+  </section>
+
+  <section class="panel gforce">
+    <h2>Fuerzas G</h2>
+    <app-g-force [accel]="frame()?.accel" />
+  </section>
+
+  <section class="panel tires">
+    <h2>Neumáticos</h2>
+    <app-tires [tires]="frame()?.tires" [suspension]="frame()?.suspension" />
+  </section>
+
+  <section class="panel laps">
+    <h2>Carrera</h2>
+    <app-lap-info [frame]="frame()" />
+  </section>
+</main>
