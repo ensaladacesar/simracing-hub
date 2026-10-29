@@ -4,6 +4,7 @@ import {
   type GameId,
   type GameSource,
   type ServerMessage,
+  type TelemetryEvent,
   type TelemetryFrame,
 } from '@simracing/telemetry-core';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -15,6 +16,8 @@ const MAX_BUFFERED_BYTES = 1024 * 1024;
 
 export interface WsGateway {
   publish(frame: TelemetryFrame): void;
+  /** Events are not throttled. */
+  publishEvent(event: TelemetryEvent): void;
   clientCount(): number;
   /** Frames not sent to a client because it was falling behind. */
   slowClientDrops(): number;
@@ -73,6 +76,9 @@ export function createWsGateway(
         throttles.set(frame.game, throttle);
       }
       throttle.push(frame);
+    },
+    publishEvent(event) {
+      broadcast({ type: 'event', event });
     },
     clientCount: () => wss.clients.size,
     slowClientDrops: () => slowDrops,

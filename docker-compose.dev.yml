@@ -1,0 +1,26 @@
+# Development database only. The full stack (ingest, dashboard, database)
+# comes in docker-compose.yml (phase 10).
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#   DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing npx nx serve ingest
+name: simracing-dev
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg17
+    environment:
+      POSTGRES_USER: simracing
+      POSTGRES_PASSWORD: simracing
+      POSTGRES_DB: simracing
+    ports:
+      - '127.0.0.1:55432:5432'
+    volumes:
+      - timescaledb-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U simracing -d simracing']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  timescaledb-dev:

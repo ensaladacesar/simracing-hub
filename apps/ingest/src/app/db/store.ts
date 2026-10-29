@@ -1,0 +1,54 @@
+import type {
+  LapSample,
+  SessionDetail,
+  SessionSummary,
+  TelemetryEvent,
+} from '@simracing/telemetry-core';
+
+/** One row of the samples hypertable. */
+export interface SampleRow {
+  time: number;
+  sessionId: string;
+  lapNumber?: number;
+  lapTimeS?: number;
+  lapDistanceM?: number;
+  distanceM?: number;
+  speedMps?: number;
+  rpm?: number;
+  gear?: number;
+  throttle?: number;
+  brake?: number;
+  clutch?: number;
+  steer?: number;
+  accelLat?: number;
+  accelLong?: number;
+  posX?: number;
+  posY?: number;
+  posZ?: number;
+  fuelNorm?: number;
+  tireTempFl?: number;
+  tireTempFr?: number;
+  tireTempRl?: number;
+  tireTempRr?: number;
+}
+
+export interface ListSessionsQuery {
+  limit: number;
+  /** Only sessions started before this time (for paging). */
+  before?: Date;
+}
+
+/** Persistence used by ingest; the Postgres implementation is in pg-store.ts. */
+export interface TelemetryStore {
+  recordEvent(event: TelemetryEvent): Promise<void>;
+  insertSamples(rows: SampleRow[]): Promise<void>;
+  /**
+   * Closes sessions left open by a crash: those still open that started
+   * before `startedBefore` (this instance's start). Returns how many.
+   */
+  closeDanglingSessions(startedBefore: Date): Promise<number>;
+  listSessions(query: ListSessionsQuery): Promise<SessionSummary[]>;
+  getSession(id: string): Promise<SessionDetail | null>;
+  getLapSamples(sessionId: string, lapNumber: number): Promise<LapSample[]>;
+  close(): Promise<void>;
+}

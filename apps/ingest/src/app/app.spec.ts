@@ -15,9 +15,12 @@ describe('ingest (integration)', () => {
         host: '127.0.0.1',
         httpPort: 0,
         wsMaxHz: 1000,
+        sampleHz: 20,
+        sessionTimeoutMs: 30_000,
         sources: [{ game: 'forza-horizon', port: 0, parser: parseForza }],
       },
       silentLogger,
+      { store: null },
     );
   });
 
@@ -84,6 +87,11 @@ describe('ingest (integration)', () => {
       }),
     );
 
+    // The first racing frame opens a session, announced before the frame.
+    expect(await next()).toMatchObject({
+      type: 'event',
+      event: { type: 'SessionStarted', game: 'forza-horizon' },
+    });
     const message = await next();
     expect(message.type).toBe('frame');
     if (message.type !== 'frame') return;
@@ -93,6 +101,7 @@ describe('ingest (integration)', () => {
       rpm: 7000,
       speedMps: 50,
       gear: 3,
+      sessionId: expect.any(String),
     });
     ws.close();
   });

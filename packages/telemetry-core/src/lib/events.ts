@@ -13,9 +13,18 @@ export interface SessionStarted extends BaseEvent {
   trackId?: string;
 }
 
+export type SessionEndReason =
+  | 'race-off'
+  | 'timeout'
+  | 'car-changed'
+  | 'track-changed'
+  /** Lap count or race time went backwards. */
+  | 'restarted'
+  | 'shutdown';
+
 export interface SessionEnded extends BaseEvent {
   type: 'SessionEnded';
-  reason: 'race-off' | 'timeout' | 'car-changed' | 'track-changed';
+  reason: SessionEndReason;
 }
 
 export interface LapCompleted extends BaseEvent {

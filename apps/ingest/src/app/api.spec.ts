@@ -1,0 +1,117 @@
+import { createSocket } from 'node:dgram';
+import { FORZA_HORIZON, encodePacket, parseForza } from '@simracing/parsers';
+import { startIngest, type IngestApp } from './app';
+import type { IngestConfig } from './config';
+import { silentLogger } from './logger';
+import { MemoryStore } from './testing/memory-store';
+
+const config: IngestConfig = {
+  host: '127.0.0.1',
+  httpPort: 0,
+  wsMaxHz: 60,
+  sampleHz: 20,
+  sessionTimeoutMs: 30_000,
+  sources: [{ game: 'forza-horizon', port: 0, parser: parseForza }],
+};
+
+/** UDP in -> sessions, laps and samples stored -> REST out. */
+describe('persistence and REST API', () => {
+  let app: IngestApp;
+  let store: MemoryStore;
+  const base = () => `http://127.0.0.1:${app.httpPort}/api`;
+  const get = async (path: string) => {
+    const res = await fetch(`${base()}${path}`);
+    return { status: res.status, body: await res.json() };
+  };
+
+  async function sendUdp(packets: Uint8Array[]): Promise<void> {
+    const socket = createSocket('udp4');
+    for (const packet of packets) {
+      await new Promise<void>((resolve, reject) =>
+        socket.send(packet, app.listeners[0].port, '127.0.0.1', (err) =>
+          err ? reject(err) : resolve(),
+        ),
+      );
+    }
+    socket.close();
+  }
+
+  beforeEach(async () => {
+    store = new MemoryStore();
+    app = await startIngest(config, silentLogger, { store });
+  });
+
+  afterEach(() => app.close());
+
+  it('stores a session with its lap and serves it over REST', async () => {
+    const packet = (lapNumber: number, currentLapS: number, distance: number) =>
+      encodePacket(FORZA_HORIZON, {
+        IsRaceOn: 1,
+        CarOrdinal: 42,
+        LapNumber: lapNumber,
+        CurrentLap: currentLapS,
+        LastLap: lapNumber > 0 ? 61.5 : 0,
+        CurrentRaceTime: 61.5 * lapNumber + currentLapS,
+        DistanceTraveled: distance,
+        Speed: 40,
+      });
+    await sendUdp([packet(0, 0, 0), packet(0, 30, 1200), packet(1, 0.1, 2480)]);
+    await vi.waitFor(() =>
+      expect(store.events.map((e) => e.type)).toEqual([
+        'SessionStarted',
+        'LapCompleted',
+      ]),
+    );
+
+    const sessions = await get('/sessions');
+    expect(sessions.status).toBe(200);
+    expect(sessions.body).toHaveLength(1);
+    const id = sessions.body[0].id;
+
+    const detail = await get(`/sessions/${id}`);
+    expect(detail.body).toMatchObject({
+      id,
+      game: 'forza-horizon',
+      lapCount: 1,
+      bestLapS: 61.5,
+      laps: [{ lapNumber: 1, lapTimeS: 61.5 }],
+    });
+
+    // Samples are written by the periodic flush.
+    await vi.waitFor(
+      async () => {
+        const lap = await get(`/sessions/${id}/laps/1/samples`);
+        expect(lap.body.length).toBeGreaterThan(0);
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('ends open sessions with reason shutdown on close', async () => {
+    await sendUdp([encodePacket(FORZA_HORIZON, { IsRaceOn: 1 })]);
+    await vi.waitFor(() => expect(store.events).toHaveLength(1));
+    await app.close();
+    expect(store.events[1]).toMatchObject({
+      type: 'SessionEnded',
+      reason: 'shutdown',
+    });
+    app = await startIngest(config, silentLogger, { store });
+  });
+
+  it.each([
+    ['/sessions?limit=0', 400],
+    ['/sessions?before=yesterday', 400],
+    ['/sessions/not-a-uuid', 400],
+    ['/sessions/00000000-0000-4000-8000-000000000000', 404],
+    ['/sessions/00000000-0000-4000-8000-000000000000/laps/x/samples', 400],
+    ['/nope', 404],
+  ])('GET %s -> %i', async (path, status) => {
+    expect((await get(path)).status).toBe(status);
+  });
+
+  it('answers 503 when persistence is disabled', async () => {
+    await app.close();
+    app = await startIngest(config, silentLogger, { store: null });
+    expect((await get('/sessions')).status).toBe(503);
+  });
+});
