@@ -1,0 +1,40 @@
+import { loadConfig } from './config';
+
+describe('loadConfig', () => {
+  it('uses defaults', () => {
+    const config = loadConfig({});
+    expect(config.host).toBe('0.0.0.0');
+    expect(config.httpPort).toBe(3000);
+    expect(config.wsMaxHz).toBe(60);
+    expect(config.sources.map(({ game, port }) => ({ game, port }))).toEqual([
+      { game: 'forza-motorsport', port: 5601 },
+      { game: 'forza-horizon', port: 5602 },
+    ]);
+  });
+
+  it('reads overrides and disables sources', () => {
+    const config = loadConfig({
+      PORT: '8080',
+      HOST: '127.0.0.1',
+      WS_MAX_HZ: '30',
+      FORZA_MOTORSPORT_UDP_PORT: 'off',
+      FORZA_HORIZON_UDP_PORT: '9999',
+    });
+    expect(config.httpPort).toBe(8080);
+    expect(config.host).toBe('127.0.0.1');
+    expect(config.wsMaxHz).toBe(30);
+    expect(config.sources.map((s) => [s.game, s.port])).toEqual([
+      ['forza-horizon', 9999],
+    ]);
+  });
+
+  it.each([
+    [{ PORT: 'abc' }, /PORT=abc/],
+    [{ FORZA_HORIZON_UDP_PORT: '70000' }, /not a valid port/],
+    [{ FORZA_HORIZON_UDP_PORT: '5250' }, /5200-5300/],
+    [{ FORZA_HORIZON_UDP_PORT: '5601' }, /more than one game/],
+    [{ WS_MAX_HZ: '0' }, /WS_MAX_HZ/],
+  ])('rejects %o', (env, error) => {
+    expect(() => loadConfig(env)).toThrow(error);
+  });
+});
