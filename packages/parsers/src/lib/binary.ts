@@ -4,7 +4,19 @@
  * never written by hand.
  */
 
-export type FieldType = 's8' | 'u8' | 's16' | 'u16' | 's32' | 'u32' | 'f32';
+export type FieldType =
+  | 's8'
+  | 'u8'
+  | 's16'
+  | 'u16'
+  | 's32'
+  | 'u32'
+  | 'f32'
+  /** Read as a JS number: exact up to 2^53, plenty for counters. */
+  | 'u64'
+  | 'f64'
+  /** One byte, 0 = false. Read as 0 or 1. */
+  | 'bool';
 
 export const FIELD_SIZES: Record<FieldType, number> = {
   s8: 1,
@@ -14,6 +26,9 @@ export const FIELD_SIZES: Record<FieldType, number> = {
   s32: 4,
   u32: 4,
   f32: 4,
+  u64: 8,
+  f64: 8,
+  bool: 1,
 };
 
 export type FieldSpec = readonly (readonly [name: string, type: FieldType])[];
@@ -71,6 +86,12 @@ export function readField(view: DataView, { offset, type }: FieldInfo): number {
       return view.getUint32(offset, true);
     case 'f32':
       return view.getFloat32(offset, true);
+    case 'u64':
+      return Number(view.getBigUint64(offset, true));
+    case 'f64':
+      return view.getFloat64(offset, true);
+    case 'bool':
+      return view.getUint8(offset) === 0 ? 0 : 1;
   }
 }
 
@@ -94,6 +115,12 @@ export function writeField(
       return view.setUint32(offset, value, true);
     case 'f32':
       return view.setFloat32(offset, value, true);
+    case 'u64':
+      return view.setBigUint64(offset, BigInt(Math.trunc(value)), true);
+    case 'f64':
+      return view.setFloat64(offset, value, true);
+    case 'bool':
+      return view.setUint8(offset, value ? 1 : 0);
   }
 }
 

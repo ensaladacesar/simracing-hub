@@ -1,21 +1,31 @@
 import { createSocket } from 'node:dgram';
 import { parseArgs } from 'node:util';
-import { CarSim, DEFAULT_CAR } from './lib/car-sim';
-import { encodeForza, type ForzaGame } from './lib/forza-encoder';
+import { CarSim, DEFAULT_CAR, type CarState } from './lib/car-sim';
+import { encodeForza } from './lib/forza-encoder';
 import { buildTrack } from './lib/track';
+import {
+  encodeWrcEnd,
+  encodeWrcStart,
+  encodeWrcUpdate,
+  type WrcStage,
+} from './lib/wrc-encoder';
 
-const DEFAULT_PORTS: Record<ForzaGame, number> = {
+type Game = 'forza-motorsport' | 'forza-horizon' | 'ea-wrc';
+
+const DEFAULT_PORTS: Record<Game, number> = {
   'forza-motorsport': 5601,
   'forza-horizon': 5602,
+  'ea-wrc': 20778,
 };
 
 const USAGE = `Sends simulated telemetry over UDP, as a game would.
 
 Usage: npx nx start simulator -- [options]
 
-  --game <id>       forza-horizon (default) or forza-motorsport
+  --game <id>       forza-horizon (default), forza-motorsport or ea-wrc
+                    (WRC: each lap is a stage, with session start/end packets)
   --host <host>     target host (default 127.0.0.1)
-  --port <port>     target UDP port (default 5602 for FH, 5601 for FM)
+  --port <port>     target UDP port (default 5602 FH, 5601 FM, 20778 WRC)
   --rate <hz>       packets per second (default 60)
   --duration <s>    stop after this many seconds (default: run until Ctrl+C)
   --help`;
@@ -36,7 +46,7 @@ if (values.help) {
   process.exit(0);
 }
 
-const game = values.game as ForzaGame;
+const game = values.game as Game;
 if (!(game in DEFAULT_PORTS)) {
   console.error(`Unknown --game "${values.game}"\n\n${USAGE}`);
   process.exit(1);
@@ -49,7 +59,8 @@ if (!Number.isInteger(port) || !(rate > 0) || !(durationS > 0)) {
   process.exit(1);
 }
 
-const sim = new CarSim(buildTrack());
+const track = buildTrack();
+const sim = new CarSim(track);
 const socket = createSocket('udp4');
 const dt = 1 / rate;
 const startedAt = performance.now();
@@ -66,13 +77,40 @@ console.log(
   `Sending ${game} telemetry to ${values.host}:${port} at ${rate} Hz (Ctrl+C to stop)`,
 );
 
+let wrcUid = 0;
+let wrcLap = 0;
+const wrcStage = (lap: number): WrcStage => ({
+  vehicleId: 1,
+  routeId: lap,
+  lengthM: track.length,
+});
+
+/** Packets for one simulation step; WRC adds stage start/end around each lap. */
+function packetsFor(state: CarState): Uint8Array[] {
+  if (game !== 'ea-wrc') return [encodeForza(game, state, DEFAULT_CAR)];
+  const packets: Uint8Array[] = [];
+  if (state.lapNumber !== wrcLap) {
+    if (wrcLap > 0 && state.lastLapS !== undefined) {
+      packets.push(
+        encodeWrcEnd(++wrcUid, wrcStage(wrcLap), state.lastLapS, track.length),
+      );
+    }
+    wrcLap = state.lapNumber;
+    packets.push(encodeWrcStart(++wrcUid, wrcStage(wrcLap)));
+  }
+  packets.push(encodeWrcUpdate(++wrcUid, wrcStage(wrcLap), state, DEFAULT_CAR));
+  return packets;
+}
+
 function tick() {
   const state = sim.step(dt);
-  inFlight++;
-  socket.send(encodeForza(game, state, DEFAULT_CAR), port, values.host, () => {
-    inFlight--;
-    closeWhenIdle();
-  });
+  for (const packet of packetsFor(state)) {
+    inFlight++;
+    socket.send(packet, port, values.host, () => {
+      inFlight--;
+      closeWhenIdle();
+    });
+  }
   ticks++;
 
   if (state.timeS - lastLog >= 1) {
@@ -98,7 +136,7 @@ function stop() {
   // Close only after queued sends go out, so the last packet isn't lost.
   stopping = true;
   closeWhenIdle();
-  console.log(`Sent ${ticks} packets`);
+  console.log(`Sent ${ticks} steps`);
 }
 
 process.once('SIGINT', stop);

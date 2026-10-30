@@ -8,6 +8,9 @@ A simple car laps a closed 2.5 km circuit with four corners. Each lap takes abou
 # Forza Horizon packets to localhost:5602 at 60 Hz until Ctrl+C
 npx nx start simulator
 
+# EA WRC packets (each lap is a stage, with session start/end) to port 20778
+npx nx start simulator -- --game ea-wrc
+
 # Forza Motorsport "Dash" packets to the Optiplex, for 2 minutes
 npx nx start simulator -- --game forza-motorsport --host 192.168.1.50 --duration 120
 

@@ -12,6 +12,7 @@ describe('loadConfig', () => {
     expect(config.sources.map(({ game, port }) => ({ game, port }))).toEqual([
       { game: 'forza-motorsport', port: 5601 },
       { game: 'forza-horizon', port: 5602 },
+      { game: 'ea-wrc', port: 20778 },
     ]);
   });
 
@@ -22,6 +23,7 @@ describe('loadConfig', () => {
       WS_MAX_HZ: '30',
       FORZA_MOTORSPORT_UDP_PORT: 'off',
       FORZA_HORIZON_UDP_PORT: '9999',
+      EA_WRC_UDP_PORT: 'off',
       DATABASE_URL: 'postgres://u:p@db/simracing',
       SAMPLE_HZ: '10',
       SESSION_TIMEOUT_S: '5',

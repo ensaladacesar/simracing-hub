@@ -5,7 +5,11 @@ export interface ParseContext {
   receivedAt: number;
 }
 
-export type ParseFailureReason = 'unexpected-length' | 'unsupported-format';
+export type ParseFailureReason =
+  | 'unexpected-length'
+  | 'unsupported-format'
+  /** A valid packet that carries no frame (e.g. session start). Not an error. */
+  | 'control-packet';
 
 export type ParseResult =
   | { ok: true; frame: TelemetryFrame }

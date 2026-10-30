@@ -24,7 +24,7 @@ docker compose -f docker-compose.dev.yml up -d
 # Servicio de ingesta, con persistencia
 DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing npx nx serve ingest
 
-# Telemetría simulada hacia ingest (Forza Horizon, puerto 5602)
+# Telemetría simulada hacia ingest (Forza Horizon, puerto 5602; --game ea-wrc para WRC)
 npx nx start simulator
 
 # Dashboard en http://localhost:4200 (proxy de /ws, /api y /health hacia ingest)
@@ -52,6 +52,7 @@ TEST_DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing_test 
 | `HOST`                      | `0.0.0.0`   | Interfaz para HTTP y UDP                                                     |
 | `FORZA_MOTORSPORT_UDP_PORT` | `5601`      | Puerto UDP; `off` lo desactiva                                               |
 | `FORZA_HORIZON_UDP_PORT`    | `5602`      | Puerto UDP; `off` lo desactiva                                               |
+| `EA_WRC_UDP_PORT`           | `20778`     | Puerto UDP de EA WRC ([guía](docs/wrc-setup.md))                             |
 | `WS_MAX_HZ`                 | `60`        | Frames por segundo enviados a cada cliente, por juego                        |
 | `DATABASE_URL`              | sin valor   | PostgreSQL con TimescaleDB; sin ella no se guarda nada y `/api` responde 503 |
 | `SAMPLE_HZ`                 | `20`        | Muestras guardadas por segundo y por sesión                                  |

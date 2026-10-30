@@ -1,4 +1,8 @@
-import { parseForza, type PacketParser } from '@simracing/parsers';
+import {
+  createWrcParser,
+  parseForza,
+  type PacketParser,
+} from '@simracing/parsers';
 import type { GameId } from '@simracing/telemetry-core';
 
 export interface SourceConfig {
@@ -23,24 +27,33 @@ export interface IngestConfig {
   sessionTimeoutMs: number;
 }
 
-/** Games with a parser. Each can be disabled with `<ENV>=off`. */
+/**
+ * Games with a parser. Each can be disabled with `<ENV>=off`. Parsers may keep
+ * state (WRC does), so each socket gets its own from `createParser`.
+ */
 const SOURCES: {
   game: GameId;
   env: string;
   defaultPort: number;
-  parser: PacketParser;
+  createParser: () => PacketParser;
 }[] = [
   {
     game: 'forza-motorsport',
     env: 'FORZA_MOTORSPORT_UDP_PORT',
     defaultPort: 5601,
-    parser: parseForza,
+    createParser: () => parseForza,
   },
   {
     game: 'forza-horizon',
     env: 'FORZA_HORIZON_UDP_PORT',
     defaultPort: 5602,
-    parser: parseForza,
+    createParser: () => parseForza,
+  },
+  {
+    game: 'ea-wrc',
+    env: 'EA_WRC_UDP_PORT',
+    defaultPort: 20778,
+    createParser: createWrcParser,
   },
 ];
 
@@ -51,7 +64,7 @@ export function loadConfig(
   env: Record<string, string | undefined> = process.env,
 ): IngestConfig {
   const sources: SourceConfig[] = [];
-  for (const { game, env: name, defaultPort, parser } of SOURCES) {
+  for (const { game, env: name, defaultPort, createParser } of SOURCES) {
     const raw = env[name];
     if (raw?.trim().toLowerCase() === 'off') continue;
     const port = raw ? parsePort(name, raw) : defaultPort;
@@ -60,7 +73,7 @@ export function loadConfig(
         `${name}=${port} is in 5200-5300, which Forza uses for its own socket`,
       );
     }
-    sources.push({ game, port, parser });
+    sources.push({ game, port, parser: createParser() });
   }
 
   const ports = sources.map((s) => s.port);

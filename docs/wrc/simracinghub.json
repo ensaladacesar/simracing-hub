@@ -1,0 +1,72 @@
+{
+  "versions": {
+    "schema": 1,
+    "data": 3
+  },
+  "id": "simracinghub",
+  "header": {
+    "channels": ["packet_uid"]
+  },
+  "packets": [
+    {
+      "id": "session_start",
+      "channels": [
+        "vehicle_id",
+        "vehicle_class_id",
+        "vehicle_manufacturer_id",
+        "location_id",
+        "route_id",
+        "stage_length",
+        "stage_shakedown"
+      ]
+    },
+    {
+      "id": "session_update",
+      "channels": [
+        "stage_current_time",
+        "stage_current_distance",
+        "stage_length",
+        "vehicle_speed",
+        "vehicle_transmission_speed",
+        "vehicle_engine_rpm_current",
+        "vehicle_engine_rpm_max",
+        "vehicle_engine_rpm_idle",
+        "vehicle_gear_index",
+        "vehicle_gear_index_neutral",
+        "vehicle_gear_index_reverse",
+        "vehicle_gear_maximum",
+        "vehicle_throttle",
+        "vehicle_brake",
+        "vehicle_clutch",
+        "vehicle_steering",
+        "vehicle_handbrake",
+        "vehicle_position_x",
+        "vehicle_position_y",
+        "vehicle_position_z",
+        "vehicle_velocity_x",
+        "vehicle_velocity_y",
+        "vehicle_velocity_z",
+        "vehicle_acceleration_x",
+        "vehicle_acceleration_y",
+        "vehicle_acceleration_z",
+        "vehicle_left_direction_x",
+        "vehicle_left_direction_y",
+        "vehicle_left_direction_z",
+        "vehicle_forward_direction_x",
+        "vehicle_forward_direction_y",
+        "vehicle_forward_direction_z",
+        "vehicle_up_direction_x",
+        "vehicle_up_direction_y",
+        "vehicle_up_direction_z"
+      ]
+    },
+    {
+      "id": "session_end",
+      "channels": [
+        "stage_current_time",
+        "stage_current_distance",
+        "stage_length"
+      ]
+    }
+  ]
+}

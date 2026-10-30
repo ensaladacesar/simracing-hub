@@ -6,6 +6,8 @@ import type { Logger } from './logger';
 export interface SourceStats {
   received: number;
   parsed: number;
+  /** Valid packets without a frame, e.g. WRC session_start. */
+  control: number;
   dropped: Record<string, number>;
   lastPacketAt?: number;
 }
@@ -28,7 +30,12 @@ export function startUdpListener(
   logger: Logger,
 ): Promise<UdpListener> {
   const socket = createSocket('udp4');
-  const stats: SourceStats = { received: 0, parsed: 0, dropped: {} };
+  const stats: SourceStats = {
+    received: 0,
+    parsed: 0,
+    control: 0,
+    dropped: {},
+  };
   const dropLog = new Map<string, { loggedAt: number; suppressed: number }>();
 
   const logDrop = (reason: string, detail: string, from: string) => {
@@ -56,6 +63,8 @@ export function startUdpListener(
     if (result.ok) {
       stats.parsed++;
       onFrame(result.frame);
+    } else if (result.reason === 'control-packet') {
+      stats.control++;
     } else {
       stats.dropped[result.reason] = (stats.dropped[result.reason] ?? 0) + 1;
       logDrop(result.reason, result.detail, `${rinfo.address}:${rinfo.port}`);

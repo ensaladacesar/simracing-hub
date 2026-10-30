@@ -93,6 +93,8 @@ export interface TelemetryFrame {
   // Position, in world space (m)
   position?: Vec3;
   distanceM?: number;
+  /** Length of the track or rally stage, when the game reports it. */
+  trackLengthM?: number;
   /** Current lap, 1-based. */
   lapNumber?: number;
   /** 1-based. */

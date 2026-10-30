@@ -48,6 +48,22 @@ describe('binary', () => {
     expect(read('b')).toBe(42);
   });
 
+  it('handles 64-bit and boolean fields', () => {
+    const wide = defineLayout([
+      ['uid', 'u64'],
+      ['distance', 'f64'],
+      ['flag', 'bool'],
+    ]);
+    expect(wide.dataSize).toBe(17);
+    const read = createReader(
+      wide,
+      encodePacket(wide, { uid: 2 ** 40 + 7, distance: 12345.678901, flag: 1 }),
+    );
+    expect(read('uid')).toBe(2 ** 40 + 7);
+    expect(read('distance')).toBe(12345.678901);
+    expect(read('flag')).toBe(1);
+  });
+
   it('rejects invalid layouts', () => {
     expect(() => defineLayout([['a', 'u32']], 2)).toThrow();
     expect(() =>
