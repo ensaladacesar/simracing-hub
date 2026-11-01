@@ -55,6 +55,11 @@ export interface TelemetryFrame {
   receivedAt: number;
   /** Game-provided timestamp in ms, when available. May wrap around. */
   gameTimestampMs?: number;
+  /**
+   * The game's own session identifier (F1: practice, qualifying and race are
+   * different sessions). A change starts a new session in ingest.
+   */
+  gameSessionId?: string;
 
   // State
   isRaceOn: boolean;
@@ -95,6 +100,8 @@ export interface TelemetryFrame {
   distanceM?: number;
   /** Length of the track or rally stage, when the game reports it. */
   trackLengthM?: number;
+  /** Metres into the current lap, when the game reports it. */
+  lapDistanceM?: number;
   /** Current lap, 1-based. */
   lapNumber?: number;
   /** 1-based. */
@@ -103,6 +110,8 @@ export interface TelemetryFrame {
   // Timing (s)
   currentLapS?: number;
   lastLapS?: number;
+  /** False when the game flagged the last lap as invalid (track limits). */
+  lastLapValid?: boolean;
   bestLapS?: number;
   currentRaceS?: number;
 

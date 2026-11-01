@@ -1,6 +1,7 @@
 import { createSocket } from 'node:dgram';
 import { parseArgs } from 'node:util';
 import { CarSim, DEFAULT_CAR, type CarState } from './lib/car-sim';
+import { encodeF1Packets } from './lib/f1-encoder';
 import { encodeForza } from './lib/forza-encoder';
 import { buildTrack } from './lib/track';
 import {
@@ -10,22 +11,25 @@ import {
   type WrcStage,
 } from './lib/wrc-encoder';
 
-type Game = 'forza-motorsport' | 'forza-horizon' | 'ea-wrc';
+type Game = 'forza-motorsport' | 'forza-horizon' | 'ea-wrc' | 'f1';
 
 const DEFAULT_PORTS: Record<Game, number> = {
   'forza-motorsport': 5601,
   'forza-horizon': 5602,
   'ea-wrc': 20778,
+  f1: 20777,
 };
 
 const USAGE = `Sends simulated telemetry over UDP, as a game would.
 
 Usage: npx nx start simulator -- [options]
 
-  --game <id>       forza-horizon (default), forza-motorsport or ea-wrc
-                    (WRC: each lap is a stage, with session start/end packets)
+  --game <id>       forza-horizon (default), forza-motorsport, ea-wrc or f1
+                    (WRC: each lap is a stage, with session start/end packets;
+                    F1: UDP format 2025)
   --host <host>     target host (default 127.0.0.1)
-  --port <port>     target UDP port (default 5602 FH, 5601 FM, 20778 WRC)
+  --port <port>     target UDP port (default 5602 FH, 5601 FM, 20778 WRC,
+                    20777 F1)
   --rate <hz>       packets per second (default 60)
   --duration <s>    stop after this many seconds (default: run until Ctrl+C)
   --help`;
@@ -86,7 +90,22 @@ const wrcStage = (lap: number): WrcStage => ({
 });
 
 /** Packets for one simulation step; WRC adds stage start/end around each lap. */
+const f1SessionUid = Date.now();
+let f1LastSlow = -Infinity;
+
 function packetsFor(state: CarState): Uint8Array[] {
+  if (game === 'f1') {
+    // Session and damage change slowly; the game sends them less often too.
+    const slow = state.timeS - f1LastSlow >= 1;
+    if (slow) f1LastSlow = state.timeS;
+    return encodeF1Packets(
+      state,
+      DEFAULT_CAR,
+      track.length,
+      f1SessionUid,
+      slow,
+    );
+  }
   if (game !== 'ea-wrc') return [encodeForza(game, state, DEFAULT_CAR)];
   const packets: Uint8Array[] = [];
   if (state.lapNumber !== wrcLap) {

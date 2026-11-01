@@ -5,3 +5,6 @@ export * from './lib/forza/forza-parser';
 export * from './lib/wrc/channels';
 export * from './lib/wrc/structures';
 export * from './lib/wrc/wrc-parser';
+export * from './lib/f1/layouts';
+export * from './lib/f1/f1-parser';
+export * from './lib/f1/encode';

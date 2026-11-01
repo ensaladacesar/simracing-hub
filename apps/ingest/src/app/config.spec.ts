@@ -13,6 +13,7 @@ describe('loadConfig', () => {
       { game: 'forza-motorsport', port: 5601 },
       { game: 'forza-horizon', port: 5602 },
       { game: 'ea-wrc', port: 20778 },
+      { game: 'f1', port: 20777 },
     ]);
   });
 
@@ -24,6 +25,7 @@ describe('loadConfig', () => {
       FORZA_MOTORSPORT_UDP_PORT: 'off',
       FORZA_HORIZON_UDP_PORT: '9999',
       EA_WRC_UDP_PORT: 'off',
+      F1_UDP_PORT: 'off',
       DATABASE_URL: 'postgres://u:p@db/simracing',
       SAMPLE_HZ: '10',
       SESSION_TIMEOUT_S: '5',

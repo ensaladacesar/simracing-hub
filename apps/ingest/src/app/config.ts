@@ -1,4 +1,5 @@
 import {
+  createF1Parser,
   createWrcParser,
   parseForza,
   type PacketParser,
@@ -54,6 +55,12 @@ const SOURCES: {
     env: 'EA_WRC_UDP_PORT',
     defaultPort: 20778,
     createParser: createWrcParser,
+  },
+  {
+    game: 'f1',
+    env: 'F1_UDP_PORT',
+    defaultPort: 20777,
+    createParser: createF1Parser,
   },
 ];
 

@@ -21,6 +21,7 @@ export interface TrackResult {
 interface ActiveSession {
   id: string;
   game: GameId;
+  gameSessionId?: string;
   carId?: string;
   trackId?: string;
   lapNumber?: number;
@@ -73,6 +74,7 @@ export class SessionTracker {
       session = {
         id: this.newId(),
         game: frame.game,
+        gameSessionId: frame.gameSessionId,
         carId: frame.carId,
         trackId: frame.trackId,
         lastFrameAt: at,
@@ -101,6 +103,9 @@ export class SessionTracker {
           at,
           lapNumber: session.lapNumber,
           lapTimeS,
+          ...(frame.lastLapValid !== undefined
+            ? { valid: frame.lastLapValid }
+            : {}),
         });
       }
       this.startLap(session, frame, false);
@@ -109,10 +114,12 @@ export class SessionTracker {
     session.lastFrameAt = at;
     session.lastRaceS = frame.currentRaceS;
 
+    // Prefer the game's own lap distance; otherwise derive it.
     const lapDistanceM =
-      frame.distanceM !== undefined && session.lapStartDistanceM !== undefined
+      frame.lapDistanceM ??
+      (frame.distanceM !== undefined && session.lapStartDistanceM !== undefined
         ? Math.max(0, frame.distanceM - session.lapStartDistanceM)
-        : undefined;
+        : undefined);
 
     return {
       tracked: { frame: { ...frame, sessionId: session.id }, lapDistanceM },
@@ -139,6 +146,7 @@ export class SessionTracker {
     session: ActiveSession,
     frame: TelemetryFrame,
   ): SessionEndReason | undefined {
+    if (frame.gameSessionId !== session.gameSessionId) return 'session-changed';
     if (frame.carId !== session.carId) return 'car-changed';
     if (frame.trackId !== session.trackId) return 'track-changed';
     if (

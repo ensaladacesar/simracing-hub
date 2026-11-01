@@ -120,6 +120,29 @@ describe('SessionTracker', () => {
     }
   });
 
+  it('uses the game lap distance and validity, and splits on game session', () => {
+    const t = tracker();
+    t.process(frame({ gameSessionId: 'q1', lapDistanceM: 10 }));
+    const lap = t.process(
+      frame({
+        gameSessionId: 'q1',
+        lapNumber: 2,
+        lastLapS: 90,
+        lastLapValid: false,
+        lapDistanceM: 3,
+      }),
+    );
+    expect(lap.events[0]).toMatchObject({ lapNumber: 1, valid: false });
+    expect(lap.tracked.lapDistanceM).toBe(3);
+
+    const next = t.process(frame({ gameSessionId: 'race', lapNumber: 1 }));
+    expect(next.events[0]).toMatchObject({
+      type: 'SessionEnded',
+      reason: 'session-changed',
+    });
+    expect(next.events[1]).toMatchObject({ type: 'SessionStarted' });
+  });
+
   it('ends the session when the lap number goes backwards', () => {
     const t = tracker();
     t.process(frame({ lapNumber: 3 }));

@@ -24,7 +24,7 @@ docker compose -f docker-compose.dev.yml up -d
 # Servicio de ingesta, con persistencia
 DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing npx nx serve ingest
 
-# Telemetría simulada hacia ingest (Forza Horizon, puerto 5602; --game ea-wrc para WRC)
+# Telemetría simulada hacia ingest (Forza Horizon, puerto 5602; --game ea-wrc o f1)
 npx nx start simulator
 
 # Dashboard en http://localhost:4200 (proxy de /ws, /api y /health hacia ingest)
@@ -53,6 +53,7 @@ TEST_DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing_test 
 | `FORZA_MOTORSPORT_UDP_PORT` | `5601`      | Puerto UDP; `off` lo desactiva                                               |
 | `FORZA_HORIZON_UDP_PORT`    | `5602`      | Puerto UDP; `off` lo desactiva                                               |
 | `EA_WRC_UDP_PORT`           | `20778`     | Puerto UDP de EA WRC ([guía](docs/wrc-setup.md))                             |
+| `F1_UDP_PORT`               | `20777`     | Puerto UDP de F1 25 ([guía](docs/f1-setup.md))                               |
 | `WS_MAX_HZ`                 | `60`        | Frames por segundo enviados a cada cliente, por juego                        |
 | `DATABASE_URL`              | sin valor   | PostgreSQL con TimescaleDB; sin ella no se guarda nada y `/api` responde 503 |
 | `SAMPLE_HZ`                 | `20`        | Muestras guardadas por segundo y por sesión                                  |
@@ -64,6 +65,6 @@ TEST_DATABASE_URL=postgres://simracing:simracing@localhost:55432/simracing_test 
 - `GET /api/sessions/:id`: sesión con sus vueltas
 - `GET /api/sessions/:id/laps/:lap/samples`: muestras de una vuelta (tiempo y distancia dentro de la vuelta, velocidad, rpm, marcha, pedales, fuerzas G, posición)
 
-Una sesión termina con uno de estos motivos: `race-off`, `timeout`, `car-changed`, `track-changed`, `restarted` o `shutdown`. Si `ingest` se cae, al reiniciar marca como `interrupted` las sesiones que quedaron abiertas.
+Una sesión termina con uno de estos motivos: `race-off`, `timeout`, `car-changed`, `track-changed`, `restarted`, `session-changed` o `shutdown`. Si `ingest` se cae, al reiniciar marca como `interrupted` las sesiones que quedaron abiertas.
 
 El plan de implementación está en [`docs/PLAN.md`](docs/PLAN.md).

@@ -20,6 +20,8 @@ export type SessionEndReason =
   | 'track-changed'
   /** Lap count or race time went backwards. */
   | 'restarted'
+  /** The game reported a different session (F1: practice -> qualifying). */
+  | 'session-changed'
   | 'shutdown';
 
 export interface SessionEnded extends BaseEvent {
