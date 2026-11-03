@@ -1,0 +1,68 @@
+# simracing-hub: full stack for the Optiplex.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD
+#   docker compose up -d --build
+#
+# Dashboard on http://<server>:${DASHBOARD_PORT}, games send UDP to the ports
+# below. See docs/deploy.md.
+name: simracing-hub
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  timescaledb:
+    <<: *restart
+    image: timescale/timescaledb:2.31.0-pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-simracing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-simracing}
+      # Don't send usage statistics to Timescale.
+      TIMESCALEDB_TELEMETRY: 'off'
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    # No published ports: only ingest reaches the database.
+
+  ingest:
+    <<: *restart
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: ingest
+    image: simracing-hub/ingest:latest
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-simracing}:${POSTGRES_PASSWORD}@timescaledb:5432/${POSTGRES_DB:-simracing}
+      SAMPLE_HZ: ${SAMPLE_HZ:-20}
+      WS_MAX_HZ: ${WS_MAX_HZ:-60}
+      SESSION_TIMEOUT_S: ${SESSION_TIMEOUT_S:-30}
+    # Container ports are fixed; the host side is configurable in .env.
+    ports:
+      - ${BIND_IP:-0.0.0.0}:${FORZA_MOTORSPORT_UDP_PORT:-5601}:5601/udp
+      - ${BIND_IP:-0.0.0.0}:${FORZA_HORIZON_UDP_PORT:-5602}:5602/udp
+      - ${BIND_IP:-0.0.0.0}:${EA_WRC_UDP_PORT:-20778}:20778/udp
+      - ${BIND_IP:-0.0.0.0}:${F1_UDP_PORT:-20777}:20777/udp
+    # HTTP (3000) is not published: the dashboard proxies /ws, /api and /health.
+
+  dashboard:
+    <<: *restart
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dashboard
+    image: simracing-hub/dashboard:latest
+    depends_on:
+      - ingest
+    ports:
+      - ${BIND_IP:-0.0.0.0}:${DASHBOARD_PORT:-8080}:80
+
+volumes:
+  timescaledb-data:

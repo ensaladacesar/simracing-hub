@@ -37,13 +37,6 @@
       ]
     }
   },
-  "release": {
-    "projects": ["ingest"],
-    "projectsRelationship": "independent",
-    "docker": {
-      "skipVersionActions": true
-    }
-  },
   "plugins": [
     {
       "plugin": "@nx/playwright/plugin",
@@ -55,13 +48,6 @@
       "plugin": "@nx/eslint/plugin",
       "options": {
         "targetName": "lint"
-      }
-    },
-    {
-      "plugin": "@nx/docker",
-      "options": {
-        "buildTarget": "docker:build",
-        "runTarget": "docker:run"
       }
     },
     {

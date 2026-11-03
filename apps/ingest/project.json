@@ -67,9 +67,6 @@
     "serve": {
       "continuous": true,
       "dependsOn": ["^build"]
-    },
-    "docker:build": {
-      "dependsOn": ["build", "prune"]
     }
   }
 }

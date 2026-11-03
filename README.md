@@ -13,6 +13,17 @@ Monorepo Nx con Angular y Node/TypeScript.
 - `tools/simulator`: envía telemetría simulada por UDP, sin abrir ningún juego
 - `tools/capture`, `tools/ws-client`: grabar paquetes reales y ver lo que emite `ingest`
 
+## Despliegue
+
+En el Optiplex, con Docker Compose:
+
+```bash
+cp .env.example .env   # y define POSTGRES_PASSWORD
+docker compose up -d --build
+```
+
+Dashboard en `http://<servidor>:8080`. Puertos, firewall, IP de cada juego, respaldos y actualizaciones: [`docs/deploy.md`](docs/deploy.md).
+
 ## Desarrollo
 
 ```bash

@@ -56,3 +56,6 @@ vitest.config.*.timestamp*
 .nx/migrate-runs
 __screenshots__/
 .vitest
+
+# Local secrets (docker compose)
+.env
