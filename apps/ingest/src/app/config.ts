@@ -5,6 +5,7 @@ import {
   type PacketParser,
 } from '@simracing/parsers';
 import type { GameId } from '@simracing/telemetry-core';
+import type { RawCaptureOptions } from './raw-capture';
 
 export interface SourceConfig {
   game: GameId;
@@ -26,6 +27,8 @@ export interface IngestConfig {
   sampleHz: number;
   /** A session ends after this long without frames. */
   sessionTimeoutMs: number;
+  /** Save raw packets for parser fixtures; off when RECORD_DIR is unset. */
+  rawCapture?: RawCaptureOptions;
 }
 
 /**
@@ -104,6 +107,22 @@ export function loadConfig(
       (env['SESSION_TIMEOUT_S']
         ? parseNumber('SESSION_TIMEOUT_S', env['SESSION_TIMEOUT_S'], 1, 3600)
         : 30) * 1000,
+    rawCapture: env['RECORD_DIR']
+      ? {
+          dir: env['RECORD_DIR'],
+          every: env['RECORD_EVERY']
+            ? parseNumber('RECORD_EVERY', env['RECORD_EVERY'], 1, 100_000)
+            : 30,
+          maxPerGame: env['RECORD_MAX_PER_GAME']
+            ? parseNumber(
+                'RECORD_MAX_PER_GAME',
+                env['RECORD_MAX_PER_GAME'],
+                1,
+                1_000_000,
+              )
+            : 3000,
+        }
+      : undefined,
   };
 }
 

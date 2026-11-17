@@ -6,6 +6,7 @@ import type { IngestConfig } from './config';
 import { PgStore } from './db/pg-store';
 import type { TelemetryStore } from './db/store';
 import type { Logger } from './logger';
+import { createRawCapture } from './raw-capture';
 import { DEFAULT_RECORDER_OPTIONS, Recorder } from './recorder';
 import { SessionTracker } from './session-tracker';
 import { startUdpListener, type UdpListener } from './udp-listener';
@@ -105,6 +106,8 @@ export async function startIngest(
         config.host,
         onFrame,
         logger,
+        config.rawCapture &&
+          createRawCapture(source.game, config.rawCapture, logger),
       );
       listeners.push(listener);
       logger.info('Listening for UDP telemetry', {
@@ -126,6 +129,9 @@ export async function startIngest(
     port: httpPort,
     maxHz: config.wsMaxHz,
   });
+  if (config.rawCapture) {
+    logger.info('Recording raw packets', { ...config.rawCapture });
+  }
 
   // Only once every port is ours: an instance that fails to start (ports
   // taken by a running one) must not touch that instance's open sessions.

@@ -44,6 +44,13 @@ services:
       SAMPLE_HZ: ${SAMPLE_HZ:-20}
       WS_MAX_HZ: ${WS_MAX_HZ:-60}
       SESSION_TIMEOUT_S: ${SESSION_TIMEOUT_S:-30}
+      # Raw packet recording for parser fixtures: set RECORD_DIR=/captures.
+      RECORD_DIR: ${RECORD_DIR:-}
+      RECORD_EVERY: ${RECORD_EVERY:-30}
+      RECORD_MAX_PER_GAME: ${RECORD_MAX_PER_GAME:-3000}
+    volumes:
+      # Must exist and be writable by uid 1000 (the container's node user).
+      - ./captures:/captures
     # Container ports are fixed; the host side is configurable in .env.
     ports:
       - ${BIND_IP:-0.0.0.0}:${FORZA_MOTORSPORT_UDP_PORT:-5601}:5601/udp

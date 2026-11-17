@@ -98,6 +98,16 @@ docker compose exec -T timescaledb pg_dump -U simracing -Fc simracing > simracin
 docker compose exec -T timescaledb pg_restore -U simracing -d simracing --clean --if-exists < simracing-AAAA-MM-DD.dump
 ```
 
+### Grabar paquetes crudos (para validar parsers)
+
+Con `RECORD_DIR=/captures` en `.env` (y `docker compose up -d`), `ingest` sigue funcionando normalmente y además guarda en `captures/<juego>/`:
+
+- 1 de cada `RECORD_EVERY` paquetes con frame;
+- todos los paquetes de control (por ejemplo, inicio y fin de etapa en WRC);
+- los primeros descartados de cada motivo.
+
+Se detiene al llegar a `RECORD_MAX_PER_GAME` archivos por juego. Los nombres respetan el orden de llegada. Las capturas útiles se copian a `packages/parsers/fixtures/<juego>/`, y `npx nx test parsers` las valida. `captures/` no se versiona y tiene que pertenecer al uid 1000. Guía de la primera prueba: [first-test.md](first-test.md).
+
 `docker compose down` detiene todo y **conserva** los datos (volumen `simracing-hub_timescaledb-data`). `docker compose down -v` **borra** la base de datos.
 
 ## Comprobaciones hechas en este despliegue

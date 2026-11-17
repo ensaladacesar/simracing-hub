@@ -2,6 +2,7 @@ import { createSocket } from 'node:dgram';
 import type { TelemetryFrame } from '@simracing/telemetry-core';
 import type { SourceConfig } from './config';
 import type { Logger } from './logger';
+import type { PacketKind } from './raw-capture';
 
 export interface SourceStats {
   received: number;
@@ -28,6 +29,8 @@ export function startUdpListener(
   host: string,
   onFrame: (frame: TelemetryFrame) => void,
   logger: Logger,
+  /** Optional raw packet recorder (see raw-capture.ts). */
+  capture?: (data: Uint8Array, kind: PacketKind, reason?: string) => void,
 ): Promise<UdpListener> {
   const socket = createSocket('udp4');
   const stats: SourceStats = {
@@ -62,11 +65,14 @@ export function startUdpListener(
     const result = source.parser(msg, { receivedAt });
     if (result.ok) {
       stats.parsed++;
+      capture?.(msg, 'frame');
       onFrame(result.frame);
     } else if (result.reason === 'control-packet') {
       stats.control++;
+      capture?.(msg, 'control');
     } else {
       stats.dropped[result.reason] = (stats.dropped[result.reason] ?? 0) + 1;
+      capture?.(msg, 'dropped', result.reason);
       logDrop(result.reason, result.detail, `${rinfo.address}:${rinfo.port}`);
     }
   });

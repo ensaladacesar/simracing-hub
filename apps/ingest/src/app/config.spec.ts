@@ -9,6 +9,7 @@ describe('loadConfig', () => {
     expect(config.databaseUrl).toBeUndefined();
     expect(config.sampleHz).toBe(20);
     expect(config.sessionTimeoutMs).toBe(30_000);
+    expect(config.rawCapture).toBeUndefined();
     expect(config.sources.map(({ game, port }) => ({ game, port }))).toEqual([
       { game: 'forza-motorsport', port: 5601 },
       { game: 'forza-horizon', port: 5602 },
@@ -39,6 +40,21 @@ describe('loadConfig', () => {
     expect(config.sources.map((s) => [s.game, s.port])).toEqual([
       ['forza-horizon', 9999],
     ]);
+  });
+
+  it('enables raw capture with RECORD_DIR', () => {
+    expect(loadConfig({ RECORD_DIR: '/captures' }).rawCapture).toEqual({
+      dir: '/captures',
+      every: 30,
+      maxPerGame: 3000,
+    });
+    expect(
+      loadConfig({
+        RECORD_DIR: '/c',
+        RECORD_EVERY: '5',
+        RECORD_MAX_PER_GAME: '100',
+      }).rawCapture,
+    ).toEqual({ dir: '/c', every: 5, maxPerGame: 100 });
   });
 
   it.each([
