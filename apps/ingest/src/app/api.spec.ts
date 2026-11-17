@@ -18,11 +18,27 @@ const config: IngestConfig = {
 describe('persistence and REST API', () => {
   let app: IngestApp;
   let store: MemoryStore;
+  let cookie = '';
   const base = () => `http://127.0.0.1:${app.httpPort}/api`;
   const get = async (path: string) => {
-    const res = await fetch(`${base()}${path}`);
+    const res = await fetch(`${base()}${path}`, { headers: { cookie } });
     return { status: res.status, body: await res.json() };
   };
+
+  /** Creates the first account and keeps its session cookie. */
+  async function signIn(): Promise<void> {
+    const res = await fetch(`${base()}/auth/setup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin@example.com',
+        password: 'correct horse battery',
+        displayName: 'Admin',
+      }),
+    });
+    expect(res.status).toBe(201);
+    cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
+  }
 
   async function sendUdp(packets: Uint8Array[]): Promise<void> {
     const socket = createSocket('udp4');
@@ -39,6 +55,7 @@ describe('persistence and REST API', () => {
   beforeEach(async () => {
     store = new MemoryStore();
     app = await startIngest(config, silentLogger, { store });
+    await signIn();
   });
 
   afterEach(() => app.close());
@@ -107,6 +124,11 @@ describe('persistence and REST API', () => {
     ['/nope', 404],
   ])('GET %s -> %i', async (path, status) => {
     expect((await get(path)).status).toBe(status);
+  });
+
+  it('requires a session', async () => {
+    cookie = '';
+    expect((await get('/sessions')).status).toBe(401);
   });
 
   it('answers 503 when persistence is disabled', async () => {

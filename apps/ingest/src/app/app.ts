@@ -1,16 +1,20 @@
-import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { TelemetryEvent, TelemetryFrame } from '@simracing/telemetry-core';
-import { handleApi, json } from './api';
+import { AuthService } from './auth/auth-service';
+import type { UserStore } from './auth/user-store';
 import type { IngestConfig } from './config';
 import { PgStore } from './db/pg-store';
 import type { TelemetryStore } from './db/store';
+import { createHttpServer, readCookie, SESSION_COOKIE } from './http-server';
 import type { Logger } from './logger';
 import { createRawCapture } from './raw-capture';
 import { DEFAULT_RECORDER_OPTIONS, Recorder } from './recorder';
 import { SessionTracker } from './session-tracker';
 import { startUdpListener, type UdpListener } from './udp-listener';
 import { createWsGateway } from './ws-gateway';
+
+/** Telemetry and accounts share one database (Postgres: PgStore). */
+export type AppStore = TelemetryStore & UserStore;
 
 export interface IngestApp {
   httpPort: number;
@@ -20,7 +24,7 @@ export interface IngestApp {
 
 export interface IngestDeps {
   /** Overrides the store built from `config.databaseUrl` (tests). */
-  store?: TelemetryStore | null;
+  store?: AppStore | null;
 }
 
 export async function startIngest(
@@ -41,36 +45,42 @@ export async function startIngest(
       )
     : null;
   const tracker = new SessionTracker({ timeoutMs: config.sessionTimeoutMs });
+  const auth = store ? new AuthService(store) : null;
+  if (!auth) {
+    logger.warn('No database: authentication is disabled (development only)');
+  }
 
-  const server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    if (req.method === 'GET' && url.pathname === '/health') {
-      return json(res, 200, {
-        status: 'ok',
-        uptimeS: Math.round((Date.now() - startedAt) / 1000),
-        sources: listeners.map(({ game, port, stats }) => ({
-          game,
-          port,
-          ...stats,
-        })),
-        ws: {
-          clients: gateway.clientCount(),
-          slowClientDrops: gateway.slowClientDrops(),
-        },
-        db: recorder
-          ? { enabled: true, ...recorder.stats }
-          : { enabled: false },
-      });
-    }
-    void handleApi(req, res, url, store, logger).then((handled) => {
-      if (!handled) json(res, 404, { error: 'not found' });
-    });
+  const http = createHttpServer({
+    auth,
+    store,
+    logger,
+    health: () => ({
+      status: 'ok',
+      uptimeS: Math.round((Date.now() - startedAt) / 1000),
+      sources: listeners.map(({ game, port, stats }) => ({
+        game,
+        port,
+        ...stats,
+      })),
+      ws: {
+        clients: gateway.clientCount(),
+        slowClientDrops: gateway.slowClientDrops(),
+      },
+      db: recorder ? { enabled: true, ...recorder.stats } : { enabled: false },
+    }),
   });
+  const server = http.server;
 
   const gateway = createWsGateway(server, {
     maxHz: config.wsMaxHz,
     sources: () => listeners.map(({ game, port }) => ({ game, port })),
     logger,
+    authorize: auth
+      ? async (req) =>
+          (await auth.authenticate(
+            readCookie(req.headers.cookie, SESSION_COOKIE),
+          )) !== null
+      : undefined,
   });
 
   const emit = (events: TelemetryEvent[]) => {
@@ -115,10 +125,7 @@ export async function startIngest(
         port: listener.port,
       });
     }
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(config.httpPort, config.host, resolve);
-    });
+    await http.listen({ port: config.httpPort, host: config.host });
   } catch (err) {
     await closeAll();
     throw err;
@@ -152,7 +159,7 @@ export async function startIngest(
     listeners,
     async close() {
       await closeAll();
-      await new Promise((resolve) => server.close(resolve));
+      await http.close();
     },
   };
 }
@@ -160,7 +167,7 @@ export async function startIngest(
 async function openStore(
   config: IngestConfig,
   logger: Logger,
-): Promise<TelemetryStore | null> {
+): Promise<AppStore | null> {
   if (!config.databaseUrl) {
     logger.warn('DATABASE_URL not set: sessions will not be stored');
     return null;

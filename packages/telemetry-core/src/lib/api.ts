@@ -48,3 +48,25 @@ export interface LapSample {
   y?: number;
   z?: number;
 }
+
+// --- Authentication (/api/auth) ---
+
+export type UserRole = 'admin' | 'user';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+}
+
+/** GET /api/auth/state: what the login screen should offer. */
+export interface AuthState {
+  /** False when ingest runs without a database (development only). */
+  authEnabled: boolean;
+  /** True until the first (admin) account is created. */
+  needsSetup: boolean;
+}
+
+/** Minimum password length, enforced by both the server and the forms. */
+export const PASSWORD_MIN_LENGTH = 10;

@@ -69,4 +69,34 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX samples_session_lap_idx ON samples (session_id, lap_number, time);
     `,
   },
+  {
+    version: 2,
+    name: 'users and login sessions',
+    sql: /* sql */ `
+      CREATE TABLE users (
+        id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        -- Stored normalised (trimmed, lower case) by the application.
+        email          text NOT NULL UNIQUE,
+        password_hash  text NOT NULL,
+        display_name   text NOT NULL,
+        role           text NOT NULL CHECK (role IN ('admin', 'user')),
+        created_at     timestamptz NOT NULL DEFAULT now(),
+        updated_at     timestamptz NOT NULL DEFAULT now(),
+        last_login_at  timestamptz
+      );
+
+      CREATE TABLE auth_sessions (
+        id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        -- SHA-256 of the cookie token; the token itself is never stored.
+        token_hash    bytea NOT NULL UNIQUE,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        expires_at    timestamptz NOT NULL,
+        ip            text,
+        user_agent    text
+      );
+      CREATE INDEX auth_sessions_user_idx ON auth_sessions (user_id);
+      CREATE INDEX auth_sessions_expires_idx ON auth_sessions (expires_at);
+    `,
+  },
 ];

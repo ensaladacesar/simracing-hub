@@ -1,10 +1,22 @@
 #!/usr/bin/env tsx
 // @nx-target-name: serve
 import { startIngest } from './app/app';
+import { isCliCommand, runCli } from './app/cli';
 import { loadConfig } from './app/config';
-import { consoleLogger as logger } from './app/logger';
+import { PgStore } from './app/db/pg-store';
+import { consoleLogger as logger, silentLogger } from './app/logger';
 
 async function main() {
+  const args = process.argv.slice(2);
+  if (isCliCommand(args[0])) {
+    const { databaseUrl } = loadConfig();
+    if (!databaseUrl) throw new Error('DATABASE_URL is required');
+    const store = await PgStore.connect(databaseUrl, silentLogger);
+    const code = await runCli(args, store, (line) => console.log(line));
+    await store.close();
+    process.exit(code);
+  }
+
   const app = await startIngest(loadConfig(), logger);
 
   const shutdown = async (signal: string) => {

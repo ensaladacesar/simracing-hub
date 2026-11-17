@@ -175,4 +175,63 @@ describe.skipIf(!url)('PgStore (TimescaleDB)', () => {
       endedAt: '2026-10-29T13:00:05.000Z',
     });
   });
+
+  it('creates the first admin exactly once, even concurrently', async () => {
+    const user = (n: number) => ({
+      email: `admin${n}@example.com`,
+      displayName: `Admin ${n}`,
+      passwordHash: 'hash',
+    });
+    const results = await Promise.all(
+      [1, 2, 3].map((n) => store.createFirstAdmin(user(n))),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await store.countUsers()).toBe(1);
+    expect(await store.createFirstAdmin(user(4))).toBeNull();
+  });
+
+  it('manages login sessions by token hash', async () => {
+    const admin =
+      (await store.findUserByEmail('admin1@example.com')) ??
+      (await store.findUserByEmail('admin2@example.com')) ??
+      (await store.findUserByEmail('admin3@example.com'));
+    expect(admin?.role).toBe('admin');
+    if (!admin) return;
+
+    const hashA = Buffer.alloc(32, 1);
+    const hashB = Buffer.alloc(32, 2);
+    const future = new Date(Date.now() + 60_000);
+    const a = await store.createAuthSession({
+      userId: admin.id,
+      tokenHash: hashA,
+      expiresAt: future,
+      ip: '1.2.3.4',
+    });
+    await store.createAuthSession({
+      userId: admin.id,
+      tokenHash: hashB,
+      expiresAt: future,
+    });
+
+    expect((await store.findAuthSession(hashA))?.user).toEqual({
+      id: admin.id,
+      email: admin.email,
+      displayName: admin.displayName,
+      role: 'admin',
+    });
+
+    await store.extendAuthSession(a.id, new Date(Date.now() - 1000));
+    expect(await store.findAuthSession(hashA)).toBeNull(); // expired
+
+    await store.extendAuthSession(a.id, future);
+    expect(await store.deleteUserAuthSessions(admin.id, a.id)).toBe(1);
+    expect(await store.findAuthSession(hashB)).toBeNull();
+    expect(await store.findAuthSession(hashA)).not.toBeNull();
+
+    await store.deleteAuthSession(hashA);
+    expect(await store.findAuthSession(hashA)).toBeNull();
+
+    await store.setPasswordHash(admin.id, 'new-hash');
+    expect((await store.findUserById(admin.id))?.passwordHash).toBe('new-hash');
+  });
 });

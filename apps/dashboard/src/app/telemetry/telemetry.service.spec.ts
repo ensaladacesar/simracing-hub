@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ServerMessage, TelemetryFrame } from '@simracing/telemetry-core';
 import {
   FRAME_SCHEDULER,
+  SESSION_CHECK,
   TELEMETRY_WS_URL,
   TelemetryService,
   WEBSOCKET_FACTORY,
@@ -40,12 +41,24 @@ const frame = (game: TelemetryFrame['game'], rpm: number): TelemetryFrame => ({
 describe('TelemetryService', () => {
   let sockets: FakeSocket[];
   let service: TelemetryService;
+  let sessionValid: boolean;
+  let sessionChecks: number;
 
   beforeEach(() => {
     vi.useFakeTimers();
     sockets = [];
+    sessionValid = true;
+    sessionChecks = 0;
     TestBed.configureTestingModule({
       providers: [
+        TelemetryService,
+        {
+          provide: SESSION_CHECK,
+          useValue: async () => {
+            sessionChecks++;
+            return sessionValid;
+          },
+        },
         { provide: TELEMETRY_WS_URL, useValue: 'ws://test/ws' },
         {
           provide: WEBSOCKET_FACTORY,
@@ -127,6 +140,21 @@ describe('TelemetryService', () => {
     expect(service.connection()).toBe('open');
   });
 
+  it('checks the session when the handshake is refused, and stops if it is gone', async () => {
+    // Never opened: e.g. 401 on the upgrade.
+    sockets[0].drop();
+    await Promise.resolve();
+    expect(sessionChecks).toBe(1);
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+
+    sessionValid = false;
+    sockets[1].drop();
+    await Promise.resolve();
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(2);
+  });
+
   it('ignores malformed messages', () => {
     sockets[0].open();
     sockets[0].onmessage?.({ data: 'not json' });
@@ -134,7 +162,7 @@ describe('TelemetryService', () => {
     expect(service.frame()).toBeUndefined();
   });
 
-  it('reconnects with backoff after the socket closes', () => {
+  it('reconnects with backoff after the socket closes', async () => {
     sockets[0].open();
     sockets[0].drop();
     expect(service.connection()).toBe('reconnecting');
@@ -144,11 +172,11 @@ describe('TelemetryService', () => {
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(2);
 
-    // Second failure in a row waits longer.
+    // Second failure in a row (handshake refused) waits longer.
     sockets[1].drop();
-    vi.advanceTimersByTime(999);
+    await vi.advanceTimersByTimeAsync(999);
     expect(sockets).toHaveLength(2);
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(sockets).toHaveLength(3);
 
     sockets[2].open();

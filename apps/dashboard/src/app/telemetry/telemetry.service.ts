@@ -7,6 +7,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import {
   WS_PATH,
   isGameId,
@@ -59,17 +61,43 @@ export const FRAME_SCHEDULER = new InjectionToken<(cb: () => void) => void>(
   },
 );
 
+/**
+ * Asked when the socket fails to connect: true to keep retrying, false when
+ * the session is gone (then the user is sent to the login page).
+ */
+export const SESSION_CHECK = new InjectionToken<() => Promise<boolean>>(
+  'SESSION_CHECK',
+  {
+    providedIn: 'root',
+    factory: () => {
+      const auth = inject(AuthService);
+      const router = inject(Router);
+      return async () => {
+        // A network error is not a logout: keep retrying.
+        const ok = await auth.check().catch(() => true);
+        if (!ok) void router.navigate(['/login']);
+        return ok;
+      };
+    },
+  },
+);
+
 const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 5000;
 /** No frame for this long means the game stopped sending (menus, pause). */
 const STALE_AFTER_MS = 2000;
 
-@Injectable({ providedIn: 'root' })
+/**
+ * Live telemetry over the WebSocket. Provided by the live dashboard (not the
+ * root), so the socket closes when leaving the page or logging out.
+ */
+@Injectable()
 export class TelemetryService {
   private readonly url = inject(TELEMETRY_WS_URL);
   private readonly createSocket = inject(WEBSOCKET_FACTORY);
   private readonly schedule = inject(FRAME_SCHEDULER);
   private readonly document = inject(DOCUMENT);
+  private readonly checkSession = inject(SESSION_CHECK);
 
   private readonly framesByGame = signal<
     Partial<Record<GameId, TelemetryFrame>>
@@ -141,7 +169,9 @@ export class TelemetryService {
     const socket = this.createSocket(this.url);
     this.socket = socket;
 
+    let opened = false;
     socket.onopen = () => {
+      opened = true;
       this.reconnectAttempt = 0;
       this._connection.set('open');
     };
@@ -149,11 +179,17 @@ export class TelemetryService {
     socket.onclose = () => {
       if (this.socket !== socket || this.destroyed) return;
       this._connection.set('reconnecting');
-      const delay = Math.min(
-        RECONNECT_MAX_MS,
-        RECONNECT_MIN_MS * 2 ** this.reconnectAttempt++,
-      );
-      this.reconnectTimer = setTimeout(() => this.connect(), delay);
+      const retry = () => {
+        if (this.destroyed) return;
+        const delay = Math.min(
+          RECONNECT_MAX_MS,
+          RECONNECT_MIN_MS * 2 ** this.reconnectAttempt++,
+        );
+        this.reconnectTimer = setTimeout(() => this.connect(), delay);
+      };
+      // A refused handshake may mean the session expired (401).
+      if (opened) retry();
+      else void this.checkSession().then((ok) => ok && retry());
     };
     // Errors are followed by close, which handles the retry.
     socket.onerror = () => undefined;

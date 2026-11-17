@@ -6,6 +6,13 @@ import {
   type TelemetryEvent,
 } from '@simracing/telemetry-core';
 import { Pool } from 'pg';
+import type {
+  AuthSessionRecord,
+  NewAuthSession,
+  NewUser,
+  UserRecord,
+  UserStore,
+} from '../auth/user-store';
 import type { Logger } from '../logger';
 import { migrate } from './migrate';
 import { MIGRATIONS } from './migrations';
@@ -60,7 +67,30 @@ interface SessionRow {
   best_lap_s: number | null;
 }
 
-export class PgStore implements TelemetryStore {
+/** Serialises first-admin creation across concurrent requests. */
+const FIRST_ADMIN_LOCK_KEY = 4_815_162_343;
+
+interface UserRow {
+  id: string;
+  email: string;
+  display_name: string;
+  role: 'admin' | 'user';
+  password_hash: string;
+}
+
+const toUser = (r: UserRow) => ({
+  id: r.id,
+  email: r.email,
+  displayName: r.display_name,
+  role: r.role,
+});
+const toUserRecord = (r: UserRow): UserRecord => ({
+  ...toUser(r),
+  passwordHash: r.password_hash,
+});
+const USER_COLUMNS = 'id, email, display_name, role, password_hash';
+
+export class PgStore implements TelemetryStore, UserStore {
   private constructor(private readonly pool: Pool) {}
 
   /** Connects and brings the schema up to date. */
@@ -217,6 +247,141 @@ export class PgStore implements TelemetryStore {
           z: r.pos_z,
         }) as LapSample,
     );
+  }
+
+  // --- Users and login sessions ---------------------------------------------
+
+  async countUsers(): Promise<number> {
+    const { rows } = await this.pool.query<{ n: string }>(
+      'SELECT count(*) AS n FROM users',
+    );
+    return Number(rows[0].n);
+  }
+
+  async createFirstAdmin(user: NewUser) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [
+        FIRST_ADMIN_LOCK_KEY,
+      ]);
+      const { rows } = await client.query<UserRow>(
+        `INSERT INTO users (email, display_name, password_hash, role)
+         SELECT $1, $2, $3, 'admin'
+         WHERE NOT EXISTS (SELECT 1 FROM users)
+         RETURNING ${USER_COLUMNS}`,
+        [user.email, user.displayName, user.passwordHash],
+      );
+      await client.query('COMMIT');
+      return rows[0] ? toUser(rows[0]) : null;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async findUserByEmail(email: string) {
+    const { rows } = await this.pool.query<UserRow>(
+      `SELECT ${USER_COLUMNS} FROM users WHERE email = $1`,
+      [email],
+    );
+    return rows[0] ? toUserRecord(rows[0]) : null;
+  }
+
+  async findUserById(id: string) {
+    const { rows } = await this.pool.query<UserRow>(
+      `SELECT ${USER_COLUMNS} FROM users WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ? toUserRecord(rows[0]) : null;
+  }
+
+  async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+    await this.pool.query(
+      'UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1',
+      [userId, passwordHash],
+    );
+  }
+
+  async recordLogin(userId: string): Promise<void> {
+    await this.pool.query(
+      'UPDATE users SET last_login_at = now() WHERE id = $1',
+      [userId],
+    );
+  }
+
+  async createAuthSession(session: NewAuthSession): Promise<AuthSessionRecord> {
+    // Housekeeping: drop this user's expired sessions on each login.
+    await this.pool.query(
+      'DELETE FROM auth_sessions WHERE user_id = $1 AND expires_at < now()',
+      [session.userId],
+    );
+    const { rows } = await this.pool.query<{ id: string; expires_at: Date }>(
+      `INSERT INTO auth_sessions (user_id, token_hash, expires_at, ip, user_agent)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, expires_at`,
+      [
+        session.userId,
+        session.tokenHash,
+        session.expiresAt,
+        session.ip ?? null,
+        session.userAgent ?? null,
+      ],
+    );
+    return {
+      id: rows[0].id,
+      userId: session.userId,
+      expiresAt: rows[0].expires_at,
+    };
+  }
+
+  async findAuthSession(tokenHash: Buffer) {
+    const { rows } = await this.pool.query<
+      UserRow & { session_id: string; expires_at: Date }
+    >(
+      `SELECT s.id AS session_id, s.expires_at,
+              u.id, u.email, u.display_name, u.role, u.password_hash
+       FROM auth_sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      [tokenHash],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      session: {
+        id: row.session_id,
+        userId: row.id,
+        expiresAt: row.expires_at,
+      },
+      user: toUser(row),
+    };
+  }
+
+  async extendAuthSession(id: string, expiresAt: Date): Promise<void> {
+    await this.pool.query(
+      'UPDATE auth_sessions SET expires_at = $2 WHERE id = $1',
+      [id, expiresAt],
+    );
+  }
+
+  async deleteAuthSession(tokenHash: Buffer): Promise<void> {
+    await this.pool.query('DELETE FROM auth_sessions WHERE token_hash = $1', [
+      tokenHash,
+    ]);
+  }
+
+  async deleteUserAuthSessions(
+    userId: string,
+    keepSessionId?: string,
+  ): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `DELETE FROM auth_sessions
+       WHERE user_id = $1 AND ($2::uuid IS NULL OR id <> $2)`,
+      [userId, keepSessionId ?? null],
+    );
+    return rowCount ?? 0;
   }
 
   close(): Promise<void> {

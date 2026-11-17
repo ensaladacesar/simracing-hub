@@ -1,4 +1,5 @@
-import type { Server } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import {
   WS_PATH,
   type GameId,
@@ -24,11 +25,42 @@ export interface WsGateway {
   close(): Promise<void>;
 }
 
+export interface WsGatewayOptions {
+  maxHz: number;
+  sources: () => GameSource[];
+  logger: Logger;
+  /** Decides whether an upgrade request may connect (session cookie). */
+  authorize?: (req: IncomingMessage) => Promise<boolean>;
+}
+
 export function createWsGateway(
   server: Server,
-  options: { maxHz: number; sources: () => GameSource[]; logger: Logger },
+  options: WsGatewayOptions,
 ): WsGateway {
-  const wss = new WebSocketServer({ server, path: WS_PATH });
+  // noServer: upgrades are handled below so they can be authorised first.
+  const wss = new WebSocketServer({ noServer: true });
+
+  const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    if (path !== WS_PATH) {
+      socket.destroy();
+      return;
+    }
+    const authorize = options.authorize ?? (async () => true);
+    authorize(req).then(
+      (allowed) => {
+        if (!allowed) {
+          socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+          return;
+        }
+        wss.handleUpgrade(req, socket, head, (client) =>
+          wss.emit('connection', client, req),
+        );
+      },
+      () => socket.destroy(),
+    );
+  };
+  server.on('upgrade', onUpgrade);
   const throttles = new Map<GameId, Throttle<TelemetryFrame>>();
   const intervalMs = 1000 / options.maxHz;
   let slowDrops = 0;
@@ -83,6 +115,7 @@ export function createWsGateway(
     clientCount: () => wss.clients.size,
     slowClientDrops: () => slowDrops,
     close() {
+      server.off('upgrade', onUpgrade);
       for (const throttle of throttles.values()) throttle.dispose();
       for (const client of wss.clients) client.terminate();
       return new Promise((resolve) => wss.close(() => resolve()));

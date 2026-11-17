@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import type { TelemetryFrame } from '@simracing/telemetry-core';
 import { Dial } from '../gauges/dial';
 import { TelemetryService } from '../telemetry/telemetry.service';
@@ -9,22 +11,28 @@ describe('LiveDashboard', () => {
   const frame = signal<TelemetryFrame | undefined>(undefined);
 
   beforeEach(() => {
+    const telemetry = {
+      frame,
+      connection: signal('open'),
+      stale: signal(false),
+      frameRate: signal(60),
+      games: signal(['forza-horizon']),
+      activeGame: signal('forza-horizon'),
+      selectedGame: signal(null),
+      sources: signal([]),
+    };
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         {
-          provide: TelemetryService,
-          useValue: {
-            frame,
-            connection: signal('open'),
-            stale: signal(false),
-            frameRate: signal(60),
-            games: signal(['forza-horizon']),
-            activeGame: signal('forza-horizon'),
-            selectedGame: signal(null),
-            sources: signal([]),
-          },
+          provide: AuthService,
+          useValue: { user: signal({ displayName: 'Ana', email: 'a@b.c' }) },
         },
       ],
+    });
+    // The live page provides its own TelemetryService: replace it there.
+    TestBed.overrideComponent(LiveDashboard, {
+      set: { providers: [{ provide: TelemetryService, useValue: telemetry }] },
     });
     // jsdom has no canvas: without the .chart element ECharts never starts.
     TestBed.overrideComponent(Dial, { set: { template: '<ng-content />' } });

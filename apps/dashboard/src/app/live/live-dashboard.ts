@@ -23,6 +23,7 @@ import { ShiftLights } from '../widgets/shift-lights';
 import { Speedometer } from '../widgets/speedometer';
 import { Tachometer } from '../widgets/tachometer';
 import { Tires } from '../widgets/tires';
+import { UserMenu } from '../widgets/user-menu';
 
 const FALLBACK_RPM_MAX = 8000;
 
@@ -38,7 +39,10 @@ const FALLBACK_RPM_MAX = 8000;
     Speedometer,
     Tachometer,
     Tires,
+    UserMenu,
   ],
+  // One socket per visit to this page; closed when leaving it (or logging out).
+  providers: [TelemetryService],
   templateUrl: './live-dashboard.html',
   styleUrl: './live-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -14,11 +14,15 @@
     "@angular/platform-server": "~22.2.0",
     "@angular/router": "~22.2.0",
     "@angular/ssr": "~22.2.0",
+    "@fastify/cookie": "^11.1.5",
+    "@node-rs/argon2": "^2.2.2",
     "echarts": "^6.1.0",
     "express": "^4.21.2",
+    "fastify": "^5.12.8",
     "pg": "^8.23.1",
     "rxjs": "~7.8.0",
     "ws": "^8.22.0",
+    "zod": "^4.6.7",
     "zone.js": "0.16.2"
   },
   "devDependencies": {

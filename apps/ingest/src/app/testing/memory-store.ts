@@ -3,13 +3,100 @@ import type {
   SessionDetail,
   TelemetryEvent,
 } from '@simracing/telemetry-core';
+import { randomUUID } from 'node:crypto';
+import type {
+  AuthSessionRecord,
+  NewAuthSession,
+  NewUser,
+  UserRecord,
+  UserStore,
+} from '../auth/user-store';
 import type { ListSessionsQuery, SampleRow, TelemetryStore } from '../db/store';
 
-/** In-memory TelemetryStore for tests. */
-export class MemoryStore implements TelemetryStore {
+/** In-memory TelemetryStore and UserStore for tests. */
+export class MemoryStore implements TelemetryStore, UserStore {
   readonly events: TelemetryEvent[] = [];
   readonly samples: SampleRow[] = [];
+  readonly users: UserRecord[] = [];
+  readonly authSessions: (AuthSessionRecord & { tokenHash: Buffer })[] = [];
   failWrites = false;
+  /** Overridable clock for session expiry. */
+  now = () => Date.now();
+
+  async countUsers() {
+    return this.users.length;
+  }
+
+  async createFirstAdmin(user: NewUser) {
+    if (this.users.length > 0) return null;
+    const record: UserRecord = {
+      id: randomUUID(),
+      email: user.email,
+      displayName: user.displayName,
+      role: 'admin',
+      passwordHash: user.passwordHash,
+    };
+    this.users.push(record);
+    return toPublic(record);
+  }
+
+  async findUserByEmail(email: string) {
+    return this.users.find((u) => u.email === email) ?? null;
+  }
+
+  async findUserById(id: string) {
+    return this.users.find((u) => u.id === id) ?? null;
+  }
+
+  async setPasswordHash(userId: string, passwordHash: string) {
+    const user = this.users.find((u) => u.id === userId);
+    if (user) user.passwordHash = passwordHash;
+  }
+
+  async recordLogin() {
+    return;
+  }
+
+  async createAuthSession(session: NewAuthSession) {
+    const record = {
+      id: randomUUID(),
+      userId: session.userId,
+      expiresAt: session.expiresAt,
+      tokenHash: session.tokenHash,
+    };
+    this.authSessions.push(record);
+    return record;
+  }
+
+  async findAuthSession(tokenHash: Buffer) {
+    const session = this.authSessions.find(
+      (s) =>
+        s.tokenHash.equals(tokenHash) && s.expiresAt.getTime() > this.now(),
+    );
+    const user = session && this.users.find((u) => u.id === session.userId);
+    return session && user ? { session, user: toPublic(user) } : null;
+  }
+
+  async extendAuthSession(id: string, expiresAt: Date) {
+    const session = this.authSessions.find((s) => s.id === id);
+    if (session) session.expiresAt = expiresAt;
+  }
+
+  async deleteAuthSession(tokenHash: Buffer) {
+    const i = this.authSessions.findIndex((s) => s.tokenHash.equals(tokenHash));
+    if (i >= 0) this.authSessions.splice(i, 1);
+  }
+
+  async deleteUserAuthSessions(userId: string, keepSessionId?: string) {
+    const before = this.authSessions.length;
+    for (let i = this.authSessions.length - 1; i >= 0; i--) {
+      const s = this.authSessions[i];
+      if (s.userId === userId && s.id !== keepSessionId) {
+        this.authSessions.splice(i, 1);
+      }
+    }
+    return before - this.authSessions.length;
+  }
 
   async recordEvent(event: TelemetryEvent): Promise<void> {
     if (this.failWrites) throw new Error('db down');
@@ -77,4 +164,13 @@ export class MemoryStore implements TelemetryStore {
     }
     return [...sessions.values()].reverse();
   }
+}
+
+function toPublic(user: UserRecord) {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+  };
 }
