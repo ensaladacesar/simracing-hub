@@ -113,6 +113,19 @@ describe('parseForza', () => {
     expect(f.tires?.fl.wearNorm).toBeUndefined();
   });
 
+  it.each([
+    [0, -1],
+    [11, 0],
+    [1, 1],
+    [10, 10],
+  ])('maps raw gear %i to %i (0 = reverse, 11 = neutral)', (raw, expected) => {
+    const result = parseForza(
+      encodePacket(FORZA_HORIZON, { IsRaceOn: 1, Gear: raw }),
+      ctx,
+    );
+    expect(result.ok && result.frame.gear).toBe(expected);
+  });
+
   it('reports race off and missing race position', () => {
     const packet = encodePacket(FORZA_HORIZON, { IsRaceOn: 0 });
     const result = parseForza(packet, ctx);

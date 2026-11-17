@@ -104,6 +104,29 @@ describe('TelemetryService', () => {
     expect(service.games()).toEqual(['forza-horizon', 'forza-motorsport']);
   });
 
+  it('ignores frames sent outside of driving (menus, pause)', () => {
+    sockets[0].open();
+    sockets[0].receive({ type: 'frame', frame: frame('forza-horizon', 5000) });
+    sockets[0].receive({
+      type: 'frame',
+      frame: { ...frame('forza-horizon', 0), isRaceOn: false },
+    });
+    expect(service.frame()?.rpm).toBe(5000);
+    vi.advanceTimersByTime(3000);
+    expect(service.stale()).toBe(true);
+  });
+
+  it('reconnects immediately when the page becomes visible again', () => {
+    sockets[0].open();
+    sockets[0].drop();
+    // A backoff timer is pending; becoming visible skips it.
+    document.dispatchEvent(new Event('visibilitychange'));
+    // jsdom reports visible, so the service reconnects without waiting.
+    expect(sockets).toHaveLength(2);
+    sockets[1].open();
+    expect(service.connection()).toBe('open');
+  });
+
   it('ignores malformed messages', () => {
     sockets[0].open();
     sockets[0].onmessage?.({ data: 'not json' });
@@ -153,5 +176,39 @@ describe('TelemetryService', () => {
     sockets[0].drop();
     vi.advanceTimersByTime(10_000);
     expect(sockets).toHaveLength(1);
+  });
+});
+
+describe('FRAME_SCHEDULER', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('falls back to a timer when the page does not paint (hidden tab)', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', () => 1); // never fires
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    const schedule = TestBed.inject(FRAME_SCHEDULER);
+    const cb = vi.fn();
+    schedule(cb);
+    expect(cb).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs once, on the animation frame, when the page paints', () => {
+    vi.useFakeTimers();
+    let paint: () => void = () => undefined;
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => {
+      paint = fn;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    const cb = vi.fn();
+    TestBed.inject(FRAME_SCHEDULER)(cb);
+    paint();
+    vi.advanceTimersByTime(200);
+    expect(cb).toHaveBeenCalledTimes(1);
   });
 });

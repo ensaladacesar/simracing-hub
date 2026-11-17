@@ -97,9 +97,7 @@ function commonFrame(
     rpm: read('CurrentEngineRpm'),
     rpmMax: read('EngineMaxRpm'),
     rpmIdle: read('EngineIdleRpm'),
-    // Raw value. The reverse/neutral encoding is not documented; map it once
-    // a real capture confirms it.
-    gear: read('Gear'),
+    gear: forzaGear(read('Gear')),
     speedMps: read('Speed'),
 
     throttle: normalizeUnsigned(read('Accel'), 255),
@@ -128,7 +126,7 @@ function commonFrame(
     roll: read('Roll'),
 
     tires: perCorner((s) => ({
-      // The docs give no unit; Forza reports °F. Confirm with a capture.
+      // Not in the docs; °F confirmed with Forza Horizon 6 captures.
       tempC: fahrenheitToCelsius(corner('TireTemp', s)),
       slipRatio: corner('TireSlipRatio', s),
       slipAngle: corner('TireSlipAngle', s),
@@ -155,6 +153,21 @@ function commonFrame(
 
     fuelNorm: read('Fuel'),
   };
+}
+
+/**
+ * Forza's Gear byte is undocumented for reverse and neutral. Confirmed with
+ * Forza Horizon 6 captures: 0 = reverse (the car accelerates backwards on
+ * throttle) and 11 = neutral (at rest and for an instant during shifts).
+ * Assumed the same for Forza Motorsport until a capture confirms it.
+ */
+export const FORZA_GEAR_REVERSE = 0;
+export const FORZA_GEAR_NEUTRAL = 11;
+
+function forzaGear(raw: number): number {
+  if (raw === FORZA_GEAR_REVERSE) return -1;
+  if (raw === FORZA_GEAR_NEUTRAL) return 0;
+  return raw;
 }
 
 /** Forza sends 0.0 for lap times that do not apply yet. */

@@ -32,12 +32,30 @@ export const WEBSOCKET_FACTORY = new InjectionToken<(url: string) => WebSocket>(
   { providedIn: 'root', factory: () => (url) => new WebSocket(url) },
 );
 
-/** Batches frame updates to one per display refresh. */
+/** If the page doesn't paint within this time (hidden tab), apply frames anyway. */
+const FRAME_FALLBACK_MS = 100;
+
+/**
+ * Batches frame updates to one per display refresh. Browsers pause
+ * requestAnimationFrame in hidden or covered tabs, so a timer applies the
+ * update if no frame is painted soon; whichever fires first wins.
+ */
 export const FRAME_SCHEDULER = new InjectionToken<(cb: () => void) => void>(
   'FRAME_SCHEDULER',
   {
     providedIn: 'root',
-    factory: () => (cb) => requestAnimationFrame(() => cb()),
+    factory: () => (cb) => {
+      let done = false;
+      const run = () => {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+        cb();
+      };
+      const raf = requestAnimationFrame(run);
+      const timer = setTimeout(run, FRAME_FALLBACK_MS);
+    },
   },
 );
 
@@ -51,6 +69,7 @@ export class TelemetryService {
   private readonly url = inject(TELEMETRY_WS_URL);
   private readonly createSocket = inject(WEBSOCKET_FACTORY);
   private readonly schedule = inject(FRAME_SCHEDULER);
+  private readonly document = inject(DOCUMENT);
 
   private readonly framesByGame = signal<
     Partial<Record<GameId, TelemetryFrame>>
@@ -96,10 +115,22 @@ export class TelemetryService {
 
   constructor() {
     const monitor = setInterval(() => this.tickMonitor(), 1000);
+    // Browsers throttle timers (and may drop sockets) in background tabs:
+    // when the page comes back, reconnect now instead of waiting the backoff.
+    const onVisible = () => {
+      if (this.document.visibilityState !== 'visible') return;
+      if (this._connection() === 'reconnecting') {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectAttempt = 0;
+        this.connect();
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisible);
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       clearInterval(monitor);
       clearTimeout(this.reconnectTimer);
+      this.document.removeEventListener('visibilitychange', onVisible);
       this.socket?.close();
     });
     this.connect();
@@ -147,6 +178,9 @@ export class TelemetryService {
   }
 
   private queueFrame(frame: TelemetryFrame): void {
+    // Games keep sending (e.g. zeroed Forza packets) in menus and pauses.
+    // Keep showing the last driving frame; the page goes stale after 2 s.
+    if (!frame.isRaceOn) return;
     this.lastFrameAt = Date.now();
     if (frame.game === this.activeGame() || this.activeGame() === null) {
       this.framesThisSecond++;
