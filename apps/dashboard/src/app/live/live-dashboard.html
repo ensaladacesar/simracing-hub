@@ -8,7 +8,7 @@
   <app-shift-lights class="lights" [rpm]="rpm()" [rpmMax]="rpmMax()" />
 
   <section class="panel tach">
-    <app-tachometer [rpm]="rpm()" [rpmMax]="rpmMax()" [gear]="frame()?.gear" />
+    <app-tachometer [rpm]="rpm()" [rpmMax]="rpmMax()" [gear]="gear()" />
   </section>
 
   <section class="panel speed">

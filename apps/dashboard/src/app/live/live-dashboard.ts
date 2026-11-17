@@ -5,9 +5,15 @@ import {
   DestroyRef,
   computed,
   inject,
+  linkedSignal,
 } from '@angular/core';
+import type { TelemetryFrame } from '@simracing/telemetry-core';
 import { TelemetryService } from '../telemetry/telemetry.service';
 import { speedKmh } from '../telemetry/format';
+import {
+  holdGearThroughShift,
+  type GearDisplayState,
+} from '../telemetry/gear-display';
 import { ConnectionStatus } from '../widgets/connection-status';
 import { GForce } from '../widgets/g-force';
 import { GameSelector } from '../widgets/game-selector';
@@ -47,6 +53,21 @@ export class LiveDashboard {
     return max && max > 0 ? max : FALLBACK_RPM_MAX;
   });
   protected readonly kmh = computed(() => speedKmh(this.frame()?.speedMps));
+  /** Gear for display, without the instant of neutral in every shift. */
+  private readonly gearDisplay = linkedSignal<
+    TelemetryFrame | undefined,
+    GearDisplayState
+  >({
+    source: this.frame,
+    computation: (frame, previous) =>
+      holdGearThroughShift(
+        previous?.value,
+        frame?.gear,
+        frame?.speedMps,
+        frame?.receivedAt ?? 0,
+      ),
+  });
+  protected readonly gear = computed(() => this.gearDisplay().shown);
 
   constructor() {
     keepScreenOn(inject(DOCUMENT), inject(DestroyRef));
