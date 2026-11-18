@@ -80,6 +80,10 @@ En la práctica:
 
 En la **PC de juego** no hay que abrir nada: los juegos solo envían (salida UDP).
 
+### Si pones otro proxy delante de `ingest`
+
+`ingest` rechaza con 403 las escrituras (login, cambios) cuyo `Origin` no coincide con el host de la petición. Cualquier proxy debe reenviar `Host` o `X-Forwarded-Host` **con el puerto que ve el navegador**, y `X-Forwarded-Proto` para que la cookie de sesión sea `Secure` por HTTPS. El `docker/nginx.conf` del repo ya lo hace.
+
 ## Operación
 
 ```sh

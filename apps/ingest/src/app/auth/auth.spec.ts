@@ -171,6 +171,20 @@ describe('authentication', () => {
     expect(textPlain.status).toBe(415);
   });
 
+  it('accepts same-site writes behind a proxy that rewrites Host', async () => {
+    // nginx forwards Host without the port unless told otherwise; the
+    // browser's Origin always has it. X-Forwarded-Host settles it.
+    const res = await post(
+      '/api/auth/login',
+      { email: 'nobody@example.com', password: 'whatever' },
+      {
+        origin: 'http://192.168.1.50:8080',
+        'x-forwarded-host': '192.168.1.50:8080',
+      },
+    );
+    expect(res.status).toBe(401); // past the CSRF check; no such user
+  });
+
   it('marks the cookie Secure when the request came over HTTPS', async () => {
     const res = await post('/api/auth/setup', ADMIN, {
       'x-forwarded-proto': 'https',

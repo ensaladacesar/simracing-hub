@@ -89,10 +89,12 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
   app.decorateRequest('auth', null);
 
   // CSRF: requests that change state must come from this same site.
+  // request.host honours X-Forwarded-Host (trustProxy), so a proxy that
+  // rewrites Host doesn't break the comparison.
   app.addHook('onRequest', async (request, reply) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
     const origin = request.headers.origin;
-    if (origin && originHost(origin) !== request.headers.host) {
+    if (origin && originHost(origin) !== request.host) {
       return reply.code(403).send({ error: 'cross-site request' });
     }
   });
