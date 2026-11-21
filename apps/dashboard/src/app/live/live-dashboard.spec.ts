@@ -77,7 +77,7 @@ describe('LiveDashboard', () => {
     expect(el.querySelector('app-tachometer')?.textContent?.trim()).toBe('3');
     expect(el.textContent).toContain('1:23.456');
     expect(el.textContent).toContain('50%');
-    const bands = [...el.querySelectorAll('.tire')].map((t) =>
+    const bands = [...el.querySelectorAll('.wheel')].map((t) =>
       t.getAttribute('data-band'),
     );
     expect(bands).toEqual(['optimal', 'cold', 'hot', 'warm']);
@@ -88,5 +88,46 @@ describe('LiveDashboard', () => {
       '100',
       '0',
     ]);
+  });
+
+  it('shows brakes, slip and suspension for a game without tyre data (WRC)', async () => {
+    frame.set({
+      game: 'ea-wrc',
+      receivedAt: 0,
+      isRaceOn: true,
+      rpm: 6000,
+      rpmMax: 8000,
+      gear: 4,
+      speedMps: 25,
+      wheels: {
+        fl: { brakeTempC: 455, slip: -0.8 },
+        fr: { brakeTempC: 440, slip: 0 },
+        rl: { brakeTempC: 210, slip: 0.4 },
+        rr: { brakeTempC: 205, slip: 0 },
+      },
+      suspension: {
+        fl: { travelM: 0.02 },
+        fr: { travelM: 0.01 },
+        rl: { travelM: 0 },
+        rr: { travelM: 0.03 },
+      },
+    });
+    const el = await render();
+    const wheels = [...el.querySelectorAll('.wheel')];
+    expect(wheels.map((w) => w.getAttribute('data-band'))).toEqual([
+      'none',
+      'none',
+      'none',
+      'none',
+    ]);
+    expect(wheels[0].textContent).toContain('Freno 455°');
+    expect(wheels[0].querySelector('.slip')?.textContent?.trim()).toBe(
+      'Bloquea',
+    );
+    expect(wheels[2].querySelector('.slip')?.textContent?.trim()).toBe(
+      'Patina',
+    );
+    expect(wheels[1].querySelector('.slip')).toBeNull();
+    expect(el.querySelector('.wheel .temp')).toBeNull();
   });
 });

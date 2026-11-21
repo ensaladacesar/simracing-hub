@@ -57,7 +57,27 @@
         "vehicle_forward_direction_z",
         "vehicle_up_direction_x",
         "vehicle_up_direction_y",
-        "vehicle_up_direction_z"
+        "vehicle_up_direction_z",
+        "vehicle_brake_temperature_bl",
+        "vehicle_brake_temperature_br",
+        "vehicle_brake_temperature_fl",
+        "vehicle_brake_temperature_fr",
+        "vehicle_hub_position_bl",
+        "vehicle_hub_position_br",
+        "vehicle_hub_position_fl",
+        "vehicle_hub_position_fr",
+        "vehicle_hub_velocity_bl",
+        "vehicle_hub_velocity_br",
+        "vehicle_hub_velocity_fl",
+        "vehicle_hub_velocity_fr",
+        "vehicle_cp_forward_speed_bl",
+        "vehicle_cp_forward_speed_br",
+        "vehicle_cp_forward_speed_fl",
+        "vehicle_cp_forward_speed_fr",
+        "shiftlights_fraction",
+        "shiftlights_rpm_start",
+        "shiftlights_rpm_end",
+        "shiftlights_rpm_valid"
       ]
     },
     {
@@ -67,6 +87,14 @@
         "stage_current_distance",
         "stage_length"
       ]
+    },
+    {
+      "id": "session_pause",
+      "channels": ["stage_current_time", "stage_current_distance"]
+    },
+    {
+      "id": "session_resume",
+      "channels": ["stage_current_time"]
     }
   ]
 }

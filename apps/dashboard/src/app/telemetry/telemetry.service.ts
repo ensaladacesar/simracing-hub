@@ -216,7 +216,7 @@ export class TelemetryService {
   private queueFrame(frame: TelemetryFrame): void {
     // Games keep sending (e.g. zeroed Forza packets) in menus and pauses.
     // Keep showing the last driving frame; the page goes stale after 2 s.
-    if (!frame.isRaceOn) return;
+    if (!frame.isRaceOn || frame.paused) return;
     this.lastFrameAt = Date.now();
     if (frame.game === this.activeGame() || this.activeGame() === null) {
       this.framesThisSecond++;

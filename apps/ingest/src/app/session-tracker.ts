@@ -29,6 +29,8 @@ interface ActiveSession {
   lapStartRaceS?: number;
   lastRaceS?: number;
   lastFrameAt: number;
+  /** The game reported a pause: no timeout until it resumes (up to a limit). */
+  paused: boolean;
 }
 
 export interface SessionTrackerOptions {
@@ -36,6 +38,9 @@ export interface SessionTrackerOptions {
   timeoutMs: number;
   newId?: () => string;
 }
+
+/** A session paused this long without resuming is closed anyway. */
+export const MAX_PAUSE_MS = 30 * 60 * 1000;
 
 /** A lap is considered "from the start" if we see it within this time. */
 const LAP_START_GRACE_S = 1;
@@ -62,6 +67,17 @@ export class SessionTracker {
       return { tracked: { frame }, events };
     }
 
+    // A pause keeps the session open; it carries no driving data to track.
+    if (frame.paused) {
+      if (!session) return { tracked: { frame }, events };
+      session.paused = true;
+      session.lastFrameAt = at;
+      return {
+        tracked: { frame: { ...frame, sessionId: session.id } },
+        events,
+      };
+    }
+
     if (session) {
       const reason = this.breakReason(session, frame);
       if (reason) {
@@ -75,6 +91,7 @@ export class SessionTracker {
         id: this.newId(),
         game: frame.game,
         gameSessionId: frame.gameSessionId,
+        paused: false,
         carId: frame.carId,
         trackId: frame.trackId,
         lastFrameAt: at,
@@ -113,6 +130,7 @@ export class SessionTracker {
 
     session.lastFrameAt = at;
     session.lastRaceS = frame.currentRaceS;
+    session.paused = false;
 
     // Prefer the game's own lap distance; otherwise derive it.
     const lapDistanceM =
@@ -131,7 +149,8 @@ export class SessionTracker {
   tick(now: number): TelemetryEvent[] {
     const events: TelemetryEvent[] = [];
     for (const session of [...this.sessions.values()]) {
-      if (now - session.lastFrameAt > this.options.timeoutMs) {
+      const limit = session.paused ? MAX_PAUSE_MS : this.options.timeoutMs;
+      if (now - session.lastFrameAt > limit) {
         events.push(this.end(session, 'timeout', now));
       }
     }

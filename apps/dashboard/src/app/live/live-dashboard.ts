@@ -22,7 +22,7 @@ import { Pedals } from '../widgets/pedals';
 import { ShiftLights } from '../widgets/shift-lights';
 import { Speedometer } from '../widgets/speedometer';
 import { Tachometer } from '../widgets/tachometer';
-import { Tires } from '../widgets/tires';
+import { Wheels } from '../widgets/wheels';
 import { UserMenu } from '../widgets/user-menu';
 
 const FALLBACK_RPM_MAX = 8000;
@@ -38,7 +38,7 @@ const FALLBACK_RPM_MAX = 8000;
     ShiftLights,
     Speedometer,
     Tachometer,
-    Tires,
+    Wheels,
     UserMenu,
   ],
   // One socket per visit to this page; closed when leaving it (or logging out).

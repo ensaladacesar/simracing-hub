@@ -93,5 +93,26 @@ export function encodeWrcUpdate(
     vehicle_forward_direction_x: -forward.x,
     vehicle_forward_direction_z: forward.z,
     vehicle_up_direction_y: 1,
+    // v2: brakes heat up when braking, wheels roll with the car (a little
+    // spin on hard throttle), suspension follows the simulated load.
+    vehicle_brake_temperature_fl: 250 + state.brake * 450,
+    vehicle_brake_temperature_fr: 250 + state.brake * 450,
+    vehicle_brake_temperature_bl: 180 + state.brake * 300,
+    vehicle_brake_temperature_br: 180 + state.brake * 300,
+    vehicle_cp_forward_speed_fl: state.speedMps,
+    vehicle_cp_forward_speed_fr: state.speedMps,
+    vehicle_cp_forward_speed_bl: state.speedMps * (1 + state.throttle * 0.05),
+    vehicle_cp_forward_speed_br: state.speedMps * (1 + state.throttle * 0.05),
+    vehicle_hub_position_fl: (state.suspensionNorm.fl - 0.5) * 0.1,
+    vehicle_hub_position_fr: (state.suspensionNorm.fr - 0.5) * 0.1,
+    vehicle_hub_position_bl: (state.suspensionNorm.rl - 0.5) * 0.1,
+    vehicle_hub_position_br: (state.suspensionNorm.rr - 0.5) * 0.1,
+    shiftlights_rpm_start: car.upshiftRpm * 0.8,
+    shiftlights_rpm_end: car.upshiftRpm,
+    shiftlights_fraction: Math.max(
+      0,
+      (state.rpm - car.upshiftRpm * 0.8) / (car.upshiftRpm * 0.2),
+    ),
+    shiftlights_rpm_valid: 1,
   });
 }

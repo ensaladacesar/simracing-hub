@@ -2,8 +2,12 @@ import { encodePacket } from '../binary';
 import {
   WRC_DEFAULT_UPDATE,
   WRC_SESSION_END,
+  WRC_SESSION_PAUSE,
+  WRC_SESSION_RESUME,
   WRC_SESSION_START,
   WRC_SESSION_UPDATE,
+  WRC_SESSION_UPDATE_EXPERIMENTAL,
+  WRC_SESSION_UPDATE_V1,
 } from './structures';
 import { createWrcParser } from './wrc-parser';
 
@@ -185,6 +189,112 @@ describe('createWrcParser', () => {
       distanceM: 3210.25,
       trackLengthM: 10_000,
     });
+  });
+
+  it('reads brakes, suspension, wheel speed and slip from structure v2', () => {
+    const result = createWrcParser()(
+      encodePacket(WRC_SESSION_UPDATE, {
+        ...update,
+        vehicle_speed: 20,
+        vehicle_brake_temperature_fl: 450,
+        vehicle_brake_temperature_br: 120,
+        vehicle_hub_position_fl: 0.03,
+        vehicle_hub_velocity_fl: -0.5,
+        // Front-left locked, rear-right spinning, the others rolling.
+        vehicle_cp_forward_speed_fl: 0,
+        vehicle_cp_forward_speed_fr: 20,
+        vehicle_cp_forward_speed_bl: 20,
+        vehicle_cp_forward_speed_br: 30,
+        shiftlights_fraction: 0.6,
+        shiftlights_rpm_start: 5500,
+        shiftlights_rpm_end: 7200,
+        shiftlights_rpm_valid: 1,
+      }),
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const f = result.frame;
+    expect(f.wheels?.fl).toMatchObject({ brakeTempC: 450, wheelSpeedMps: 0 });
+    expect(f.wheels?.rr?.brakeTempC).toBe(120);
+    expect(f.wheels?.fl?.slip).toBeCloseTo(-1); // locked
+    expect(f.wheels?.fr?.slip).toBeCloseTo(0); // rolling
+    expect(f.wheels?.rr?.slip).toBeCloseTo(0.5); // wheelspin
+    expect(f.suspension?.fl).toEqual({
+      travelM: expect.closeTo(0.03),
+      velocityMps: -0.5,
+    });
+    expect(f.shiftLights).toEqual({
+      fraction: expect.closeTo(0.6),
+      rpmStart: 5500,
+      rpmEnd: 7200,
+    });
+    expect(f.absActive).toBeUndefined();
+  });
+
+  it('omits shift lights when the game says they are not valid', () => {
+    const result = createWrcParser()(
+      encodePacket(WRC_SESSION_UPDATE, { ...update, shiftlights_rpm_valid: 0 }),
+      ctx,
+    );
+    expect(result.ok && result.frame.shiftLights).toBeUndefined();
+  });
+
+  it('still accepts structure v1, without wheel data', () => {
+    const result = createWrcParser()(
+      encodePacket(WRC_SESSION_UPDATE_V1, update),
+      ctx,
+    );
+    expect(result.ok && result.frame).toMatchObject({ rpm: 6500, gear: 3 });
+    expect(result.ok && result.frame.wheels).toBeUndefined();
+  });
+
+  it('reads the experimental channels when that structure is installed', () => {
+    const result = createWrcParser()(
+      encodePacket(WRC_SESSION_UPDATE_EXPERIMENTAL, {
+        ...update,
+        stage_previous_split_time: 95.25,
+        stage_progress: 0.4,
+        vehicle_cluster_abs: 1,
+        vehicle_tyre_state_fl: 2,
+      }),
+      ctx,
+    );
+    expect(result.ok && result.frame).toMatchObject({
+      splitTimeS: 95.25,
+      stageProgress: expect.closeTo(0.4),
+      absActive: true,
+    });
+    expect(result.ok && result.frame.tires?.fl?.stateId).toBe(2);
+  });
+
+  it('keeps the session through a pause and ignores resume', () => {
+    const parse = createWrcParser();
+    parse(
+      encodePacket(WRC_SESSION_START, { vehicle_id: 132, route_id: 397 }),
+      ctx,
+    );
+    const paused = parse(
+      encodePacket(WRC_SESSION_PAUSE, {
+        stage_current_time: 80.5,
+        stage_current_distance: 2100,
+      }),
+      ctx,
+    );
+    expect(paused.ok && paused.frame).toMatchObject({
+      paused: true,
+      isRaceOn: true,
+      carId: '132',
+      trackId: '397',
+      currentLapS: 80.5,
+      distanceM: 2100,
+    });
+    expect(
+      parse(
+        encodePacket(WRC_SESSION_RESUME, { stage_current_time: 80.5 }),
+        ctx,
+      ),
+    ).toMatchObject({ ok: false, reason: 'control-packet' });
   });
 
   it.each([0, 26, 29, 143, 145, 236, 238, 1500])(

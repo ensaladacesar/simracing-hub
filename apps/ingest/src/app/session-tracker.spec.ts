@@ -1,5 +1,5 @@
 import type { TelemetryFrame } from '@simracing/telemetry-core';
-import { SessionTracker } from './session-tracker';
+import { MAX_PAUSE_MS, SessionTracker } from './session-tracker';
 
 let ids = 0;
 const tracker = () =>
@@ -141,6 +141,44 @@ describe('SessionTracker', () => {
       reason: 'session-changed',
     });
     expect(next.events[1]).toMatchObject({ type: 'SessionStarted' });
+  });
+
+  it('keeps a paused session open past the timeout, up to the pause limit', () => {
+    const t = tracker();
+    t.process(frame({ receivedAt: 1000, currentRaceS: 50 }));
+    const paused = t.process(
+      frame({ receivedAt: 2000, paused: true, currentRaceS: 50 }),
+    );
+    expect(paused.events).toEqual([]);
+    expect(paused.tracked.frame.sessionId).toBe('s1');
+
+    // Well past the 30 s timeout, still open.
+    expect(t.tick(2000 + 10 * 60 * 1000)).toEqual([]);
+    // Resumes the same session.
+    const resumed = t.process(
+      frame({ receivedAt: 2000 + 10 * 60 * 1000, currentRaceS: 50.1 }),
+    );
+    expect(resumed.events).toEqual([]);
+    expect(resumed.tracked.frame.sessionId).toBe('s1');
+    // Back to the normal timeout once driving again.
+    expect(t.tick(2000 + 10 * 60 * 1000 + 31_000)).toEqual([
+      expect.objectContaining({ sessionId: 's1', reason: 'timeout' }),
+    ]);
+  });
+
+  it('closes a session paused for longer than the limit', () => {
+    const t = tracker();
+    t.process(frame({ receivedAt: 1000 }));
+    t.process(frame({ receivedAt: 2000, paused: true }));
+    expect(t.tick(2000 + MAX_PAUSE_MS + 1)).toEqual([
+      expect.objectContaining({ reason: 'timeout' }),
+    ]);
+  });
+
+  it('does not start a session from a pause', () => {
+    const result = tracker().process(frame({ paused: true }));
+    expect(result.events).toEqual([]);
+    expect(result.tracked.frame.sessionId).toBeUndefined();
   });
 
   it('ends the session when the lap number goes backwards', () => {

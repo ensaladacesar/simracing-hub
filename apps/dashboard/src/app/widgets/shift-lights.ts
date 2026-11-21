@@ -29,6 +29,15 @@ export function shiftLightState(
   };
 }
 
+/** Uses the game's shift point: all lights flash at 1 (optimal shift). */
+export function shiftLightsFromFraction(
+  fraction: number,
+  count: number,
+): ShiftLightState {
+  if (fraction >= 1) return { lit: count, flash: true };
+  return { lit: Math.max(0, Math.ceil(fraction * count)), flash: false };
+}
+
 const COUNT = 12;
 
 @Component({
@@ -77,11 +86,16 @@ const COUNT = 12;
 export class ShiftLights {
   readonly rpm = input.required<number>();
   readonly rpmMax = input.required<number>();
+  /** The game's own shift-light progress (0..1), when it provides one. */
+  readonly fraction = input<number>();
 
   protected readonly colors = Array.from({ length: COUNT }, (_, i) =>
     i < COUNT * 0.4 ? '#00e676' : i < COUNT * 0.75 ? '#ffd600' : '#ff1744',
   );
-  protected readonly state = computed(() =>
-    shiftLightState(this.rpm(), this.rpmMax(), COUNT),
-  );
+  protected readonly state = computed(() => {
+    const fraction = this.fraction();
+    return fraction === undefined
+      ? shiftLightState(this.rpm(), this.rpmMax(), COUNT)
+      : shiftLightsFromFraction(fraction, COUNT);
+  });
 }

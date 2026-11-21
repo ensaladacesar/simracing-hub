@@ -6,7 +6,12 @@
 </header>
 
 <main [class.idle]="telemetry.stale()">
-  <app-shift-lights class="lights" [rpm]="rpm()" [rpmMax]="rpmMax()" />
+  <app-shift-lights
+    class="lights"
+    [rpm]="rpm()"
+    [rpmMax]="rpmMax()"
+    [fraction]="frame()?.shiftLights?.fraction"
+  />
 
   <section class="panel tach">
     <app-tachometer [rpm]="rpm()" [rpmMax]="rpmMax()" [gear]="gear()" />
@@ -32,8 +37,12 @@
   </section>
 
   <section class="panel tires">
-    <h2>Neumáticos</h2>
-    <app-tires [tires]="frame()?.tires" [suspension]="frame()?.suspension" />
+    <h2>Ruedas</h2>
+    <app-wheels
+      [tires]="frame()?.tires"
+      [wheels]="frame()?.wheels"
+      [suspension]="frame()?.suspension"
+    />
   </section>
 
   <section class="panel laps">

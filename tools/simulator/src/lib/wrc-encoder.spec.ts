@@ -33,6 +33,11 @@ describe('WRC encoder', () => {
     expect(f.position?.z).toBeCloseTo(state.position.z, 2);
     expect(f.yaw).toBeCloseTo(state.heading, 4);
     expect(f.distanceM).toBeCloseTo(state.distanceM, 3);
+    // Structure v2 extras.
+    expect(f.wheels?.fl?.brakeTempC).toBeGreaterThan(200);
+    expect(f.wheels?.fr?.slip).toBeCloseTo(0, 3);
+    expect(f.suspension?.fl?.travelM).toBeDefined();
+    expect(f.shiftLights?.rpmEnd).toBe(DEFAULT_CAR.upshiftRpm);
   });
 
   it('turns a finished stage into lap 2 with the stage time', () => {

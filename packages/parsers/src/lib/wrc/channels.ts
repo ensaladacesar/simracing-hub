@@ -9,8 +9,10 @@ import type { FieldType } from '../binary';
  * - pedals 0..1, steering -1 (left) .. 1 (right)
  * - axes: X positive LEFT, Y positive up, Z positive forward
  *
- * Channels known to stop UDP output in game v1.8.0 are deliberately not
- * used: stage_progress, stage_result_*, vehicle_tyre_state_*, game_mode.
+ * Channels that existed since game v1.3 go in the main structure. Newer ones
+ * (some stopped UDP output in v1.8.0) only go in the experimental structure:
+ * stage_previous_split_time, stage_progress, vehicle_cluster_abs,
+ * vehicle_tyre_state_*. stage_result_* and game_mode are not used at all.
  */
 export const WRC_CHANNEL_TYPES = {
   packet_uid: 'u64',
@@ -79,6 +81,15 @@ export const WRC_CHANNEL_TYPES = {
   stage_current_distance: 'f64',
   stage_length: 'f64',
   stage_shakedown: 'bool',
+
+  // Newer channels: experimental structure only (see above).
+  stage_previous_split_time: 'f32',
+  stage_progress: 'f32',
+  vehicle_cluster_abs: 'bool',
+  vehicle_tyre_state_bl: 'u8',
+  vehicle_tyre_state_br: 'u8',
+  vehicle_tyre_state_fl: 'u8',
+  vehicle_tyre_state_fr: 'u8',
 
   vehicle_id: 'u16',
   vehicle_class_id: 'u16',

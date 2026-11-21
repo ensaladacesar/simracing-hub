@@ -1,4 +1,6 @@
 import {
+  brakeTempBand,
+  slipState,
   formatGear,
   formatLapTime,
   percent,
@@ -31,10 +33,23 @@ describe('format', () => {
   });
 
   it('bands tire temperatures', () => {
+    expect(tireTempBand(undefined)).toBe('none');
     expect(tireTempBand(40)).toBe('cold');
     expect(tireTempBand(70)).toBe('cool');
     expect(tireTempBand(90)).toBe('optimal');
     expect(tireTempBand(110)).toBe('warm');
     expect(tireTempBand(130)).toBe('hot');
+  });
+
+  it('bands brake temperatures and classifies wheel slip', () => {
+    expect(brakeTempBand(undefined)).toBe('none');
+    expect(brakeTempBand(100)).toBe('cold');
+    expect(brakeTempBand(400)).toBe('optimal');
+    expect(brakeTempBand(700)).toBe('warm');
+    expect(brakeTempBand(900)).toBe('hot');
+    expect(slipState(undefined)).toBeNull();
+    expect(slipState(0.05)).toBeNull();
+    expect(slipState(0.3)).toBe('spin');
+    expect(slipState(-0.5)).toBe('lock');
   });
 });

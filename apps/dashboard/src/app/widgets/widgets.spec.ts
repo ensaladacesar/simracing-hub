@@ -1,6 +1,7 @@
 import { buildDialSeries, niceMax } from '../gauges/gauge-options';
 import { gToSvg, toGPoint } from './g-force';
-import { shiftLightState } from './shift-lights';
+import { shiftLightState, shiftLightsFromFraction } from './shift-lights';
+import { suspensionPercent } from './wheels';
 
 describe('shiftLightState', () => {
   it('is off below the start and fills up towards the shift point', () => {
@@ -51,5 +52,32 @@ describe('dial options', () => {
       [1, expect.any(String)],
     ]);
     expect(series.animation).toBe(false);
+  });
+});
+
+describe('shiftLightsFromFraction (game shift point)', () => {
+  it('fills with the fraction and flashes at the shift point', () => {
+    expect(shiftLightsFromFraction(0, 12)).toEqual({ lit: 0, flash: false });
+    expect(shiftLightsFromFraction(0.5, 12)).toEqual({ lit: 6, flash: false });
+    expect(shiftLightsFromFraction(1, 12)).toEqual({ lit: 12, flash: true });
+  });
+});
+
+describe('suspensionPercent', () => {
+  it('uses normalised travel as is', () => {
+    expect(suspensionPercent({ travelNorm: 0.25 }, undefined)).toBe(25);
+  });
+
+  it('scales metres to the range seen so far', () => {
+    const range = { min: -0.05, max: 0.05 };
+    expect(suspensionPercent({ travelM: 0 }, range)).toBe(50);
+    expect(suspensionPercent({ travelM: 0.05 }, range)).toBe(100);
+  });
+
+  it('waits for a usable range', () => {
+    expect(
+      suspensionPercent({ travelM: 0.01 }, { min: 0.01, max: 0.012 }),
+    ).toBeUndefined();
+    expect(suspensionPercent(undefined, undefined)).toBeUndefined();
   });
 });

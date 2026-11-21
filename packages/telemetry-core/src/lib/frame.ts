@@ -36,11 +36,37 @@ export interface TireState {
   /** 0 = full grip; |value| > 1 means loss of grip. */
   slipAngle?: number;
   onRumble?: boolean;
+  /** Game-specific tyre state id (WRC: undamaged, punctured…). */
+  stateId?: number;
+}
+
+/** What happens at each wheel beyond the tyre itself. */
+export interface WheelState {
+  brakeTempC?: number;
+  /** Speed of the tyre surface where it meets the road, m/s. */
+  wheelSpeedMps?: number;
+  /**
+   * Longitudinal slip vs. the car's speed: > 0 the wheel spins faster than
+   * the car (wheelspin), < 0 slower (locking). 0 = rolling freely.
+   */
+  slip?: number;
 }
 
 export interface SuspensionState {
   /** 0 = max extension, 1 = max compression. */
   travelNorm?: number;
+  /** Displacement in metres, positive up (compression), when the game gives metres. */
+  travelM?: number;
+  /** Vertical speed of the wheel, m/s, positive up. */
+  velocityMps?: number;
+}
+
+/** Shift lights as the game computes them for the current car. */
+export interface ShiftLightsState {
+  /** 0 = first light (rpmStart) .. 1 = optimal shift point (rpmEnd). */
+  fraction: number;
+  rpmStart?: number;
+  rpmEnd?: number;
 }
 
 /** Gear convention: -1 = reverse, 0 = neutral, 1..n = forward gears. */
@@ -63,6 +89,11 @@ export interface TelemetryFrame {
 
   // State
   isRaceOn: boolean;
+  /**
+   * The game reported a pause (WRC session_pause). The session stays open;
+   * the frame carries no live driving data.
+   */
+  paused?: boolean;
   carId?: string;
   trackId?: string;
 
@@ -91,9 +122,13 @@ export interface TelemetryFrame {
   pitch?: number;
   roll?: number;
 
-  // Tires and suspension
+  // Tires, wheels and suspension
   tires?: PerCorner<TireState>;
+  wheels?: PerCorner<WheelState>;
   suspension?: PerCorner<SuspensionState>;
+  shiftLights?: ShiftLightsState;
+  /** ABS light on the car's dashboard is lit. */
+  absActive?: boolean;
 
   // Position, in world space (m)
   position?: Vec3;
@@ -112,6 +147,10 @@ export interface TelemetryFrame {
   lastLapS?: number;
   /** False when the game flagged the last lap as invalid (track limits). */
   lastLapValid?: boolean;
+  /** Time of the last split or sector completed (rally split, F1 sector). */
+  splitTimeS?: number;
+  /** 0..1 through the stage, when the game reports it. */
+  stageProgress?: number;
   bestLapS?: number;
   currentRaceS?: number;
 

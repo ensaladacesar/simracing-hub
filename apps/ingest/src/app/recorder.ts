@@ -72,7 +72,7 @@ export class Recorder {
 
   recordFrame({ frame, lapDistanceM }: TrackedFrame): void {
     const sessionId = frame.sessionId;
-    if (!sessionId) return;
+    if (!sessionId || frame.paused) return;
     const last = this.lastSampleAt.get(sessionId);
     // Small tolerance so a 60 Hz source sampled at 20 Hz keeps every 3rd frame.
     if (last !== undefined && frame.receivedAt - last < this.intervalMs - 2) {

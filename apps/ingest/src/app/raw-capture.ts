@@ -17,6 +17,11 @@ export type PacketKind = 'frame' | 'control' | 'dropped';
 
 /** Dropped packets of one reason kept per run: enough to diagnose, not to flood. */
 const MAX_DROPPED_PER_REASON = 50;
+/**
+ * The first packets of each size are always kept, so rare frame packets
+ * (e.g. WRC session_end or pause, one per stage) aren't lost to sampling.
+ */
+const ALWAYS_KEEP_PER_SIZE = 20;
 
 /**
  * Saves raw UDP payloads while ingest keeps processing them, so one driving
@@ -37,6 +42,7 @@ export function createRawCapture(
   const dir = join(options.dir, game);
   const run = now().toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
   const droppedByReason = new Map<string, number>();
+  const seenBySize = new Map<number, number>();
   let ready: Promise<unknown> | undefined;
   let seq = 0;
   let frames = 0;
@@ -53,7 +59,10 @@ export function createRawCapture(
       }
       return;
     }
-    if (kind === 'frame' && frames++ % options.every !== 0) return;
+    const sizeCount = seenBySize.get(data.byteLength) ?? 0;
+    seenBySize.set(data.byteLength, sizeCount + 1);
+    const rareSize = sizeCount < ALWAYS_KEEP_PER_SIZE;
+    if (kind === 'frame' && frames++ % options.every !== 0 && !rareSize) return;
     if (kind === 'dropped') {
       const count = droppedByReason.get(reason ?? '') ?? 0;
       if (count >= MAX_DROPPED_PER_REASON) return;

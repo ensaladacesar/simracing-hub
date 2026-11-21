@@ -4,13 +4,13 @@ EA SPORTS WRC envía telemetría por UDP con una estructura de paquete que defin
 
 ## Resumen
 
-|                |                                                                        |
-| -------------- | ---------------------------------------------------------------------- |
-| Plataforma     | PC. En PS5 no se pueden editar los archivos del juego (ver más abajo)  |
-| Puerto         | `20778/udp` en el servidor (`EA_WRC_UDP_PORT` en `ingest`)             |
-| Estructura     | [`docs/wrc/simracinghub.json`](wrc/simracinghub.json)                  |
-| Paquetes       | `session_start` (27 bytes), `session_update` (144), `session_end` (28) |
-| También acepta | La estructura `wrc` que trae el juego (`session_update`, 237 bytes)    |
+|                |                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Plataforma     | PC. En PS5 no se pueden editar los archivos del juego (ver más abajo)                                               |
+| Puerto         | `20778/udp` en el servidor (`EA_WRC_UDP_PORT` en `ingest`)                                                          |
+| Estructura     | [`docs/wrc/simracinghub.json`](wrc/simracinghub.json)                                                               |
+| Paquetes       | `session_start` (27 bytes), `session_update` (221), `session_end` (28), `session_pause` (20), `session_resume` (12) |
+| También acepta | `session_update` de la estructura v1 (144), la experimental (234) y la `wrc` que trae el juego (237)                |
 
 ## Fuentes
 
@@ -53,7 +53,7 @@ No la modifiques: `ingest` identifica cada paquete por su tamaño exacto. Si cam
 
 **Haz una copia de `config.json` antes de tocarlo.** Otras herramientas (SimHub, Simucube Tuner, apps de copiloto) añaden sus propias entradas, y algunas reescriben el archivo completo. Este proyecto solo agrega tres entradas al final de la lista `udp.packets`.
 
-Abre `config.json` y, dentro de `"udp": { "packets": [ ... ] }`, añade estas tres entradas después de la última existente (cuidado con la coma entre entradas). Cambia `192.168.1.50` por la IP del Optiplex en la LAN, o por su IP de Tailscale:
+Abre `config.json` y, dentro de `"udp": { "packets": [ ... ] }`, añade estas cinco entradas después de la última existente (cuidado con la coma entre entradas). `192.168.1.50` es la IP del Optiplex en la LAN; por Tailscale sería `100.x.y.z`:
 
 ```json
 {
@@ -79,8 +79,26 @@ Abre `config.json` y, dentro de `"udp": { "packets": [ ... ] }`, añade estas tr
   "port": 20778,
   "frequencyHz": 0,
   "bEnabled": true
+},
+{
+  "structure": "simracinghub",
+  "packet": "session_pause",
+  "ip": "192.168.1.50",
+  "port": 20778,
+  "frequencyHz": 0,
+  "bEnabled": true
+},
+{
+  "structure": "simracinghub",
+  "packet": "session_resume",
+  "ip": "192.168.1.50",
+  "port": 20778,
+  "frequencyHz": 0,
+  "bEnabled": true
 }
 ```
+
+Si ya tenías las tres entradas de la versión anterior, basta con añadir `session_pause` y `session_resume`. Sin ellas, una pausa de más de 30 s parte la etapa en varias sesiones.
 
 - `frequencyHz: 0` envía el paquete solo cuando ocurre el evento (inicio o fin de etapa). `-1` lo envía en cada frame. Son los mismos valores que usa el juego en sus entradas por defecto. `ingest` limita la frecuencia hacia el dashboard (`WS_MAX_HZ`) y hacia la base de datos (`SAMPLE_HZ`).
 - No uses un puerto que ya use otra entrada habilitada de otra herramienta: solo una aplicación puede escuchar en cada puerto.
@@ -96,7 +114,9 @@ El archivo completo queda más o menos así (las entradas `...` son las que ya t
       { "structure": "wrc", "packet": "session_update", "...": "..." },
       { "structure": "simracinghub", "packet": "session_start", "...": "..." },
       { "structure": "simracinghub", "packet": "session_update", "...": "..." },
-      { "structure": "simracinghub", "packet": "session_end", "...": "..." }
+      { "structure": "simracinghub", "packet": "session_end", "...": "..." },
+      { "structure": "simracinghub", "packet": "session_pause", "...": "..." },
+      { "structure": "simracinghub", "packet": "session_resume", "...": "..." }
     ]
   }
 }
@@ -108,7 +128,7 @@ Arranca el juego y revisa `telemetry\log.txt`. Si hay un error de sintaxis en `c
 
 ### 5. Comprobar que llegan datos
 
-Empieza una etapa y mira `http://<optiplex>:3000/health` (o el dashboard):
+Empieza una etapa y mira `http://192.168.1.50:8080/health` (o el dashboard):
 
 ```json
 { "game": "ea-wrc", "port": 20778, "received": 5230, "parsed": 5229, "control": 1, "dropped": {} }
@@ -116,6 +136,30 @@ Empieza una etapa y mira `http://<optiplex>:3000/health` (o el dashboard):
 
 - `control` sube con cada inicio o fin de etapa.
 - `dropped.unexpected-length` indica que llegan paquetes de un tamaño desconocido: la estructura instalada no es la de este repositorio, u otra entrada del juego apunta al mismo puerto.
+
+## Qué trae cada versión de la estructura
+
+| Dato                                                                            | v1 (144 bytes) | v2 (221) | Experimental (234) |
+| ------------------------------------------------------------------------------- | -------------- | -------- | ------------------ |
+| Motor, marchas, pedales, velocidad, fuerzas G, posición, etapa                  | ✅             | ✅       | ✅                 |
+| Temperatura de frenos ×4                                                        | —              | ✅       | ✅                 |
+| Suspensión (posición y velocidad del buje) ×4                                   | —              | ✅       | ✅                 |
+| Velocidad de rueda en el suelo ×4 (patinaje y bloqueo)                          | —              | ✅       | ✅                 |
+| Luces de cambio del juego (punto de cambio real)                                | —              | ✅       | ✅                 |
+| Pausa y reanudación (la etapa no se parte)                                      | —              | ✅       | ✅                 |
+| Último parcial, progreso de etapa, luz de ABS, estado de neumáticos (pinchazos) | —              | —        | ✅                 |
+
+WRC **no publica temperatura ni presión de neumáticos** en ninguna versión: el panel "Ruedas" muestra frenos, suspensión y patinaje en su lugar.
+
+Para actualizar desde la v1: reemplaza `udp\simracinghub.json` por el nuevo `docs/wrc/simracinghub.json` y añade las entradas de pausa y reanudación. `ingest` sigue aceptando la v1 mientras tanto.
+
+### Estructura experimental
+
+`docs/wrc/simracinghub_experimental.json` añade canales que en la versión 1.8.0 del juego hicieron que dejara de enviar UDP. Tu versión es más nueva y puede que ya funcionen. Para probarla:
+
+1. Copia el archivo a `udp\` (junto a `simracinghub.json`).
+2. En las cinco entradas de `config.json`, cambia `"structure": "simracinghub"` por `"structure": "simracinghub_experimental"`.
+3. Arranca el juego, revisa `log.txt` y corre una etapa. Si `/health` muestra que `ea-wrc.received` sube, los canales funcionan. Si no llega nada, vuelve a `simracinghub`.
 
 ## Cómo se representa una etapa
 

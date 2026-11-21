@@ -69,6 +69,12 @@ describe('Recorder', () => {
     });
   });
 
+  it('does not sample paused frames', async () => {
+    recorder.recordFrame({ frame: { ...frame(1000), paused: true } });
+    await recorder.flush();
+    expect(store.samples).toHaveLength(0);
+  });
+
   it('ignores frames without a session', async () => {
     recorder.recordFrame({ frame: { ...frame(0), sessionId: undefined } });
     await recorder.flush();
