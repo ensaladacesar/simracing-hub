@@ -1,7 +1,12 @@
 {
-  "name": "@org/source",
+  "name": "simracing-hub",
   "version": "0.0.0",
   "license": "MIT",
+  "description": "Real-time telemetry dashboard for racing games (Forza, EA SPORTS WRC, F1), self-hosted with Docker.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ensaladacesar/simracing-hub.git"
+  },
   "scripts": {},
   "private": true,
   "dependencies": {

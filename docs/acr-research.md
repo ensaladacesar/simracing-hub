@@ -4,7 +4,7 @@ Fecha: 2026-11-02. Juego en acceso anticipado (versión 0.x), solo PC.
 
 ## Conclusión
 
-**Hay una vía viable, pero no por UDP.** Assetto Corsa Rally (ACR) no envía telemetría por la red. La expone en **memoria compartida de Windows**, como los demás juegos de Kunos. Para traerla al Optiplex hace falta un **agente pequeño en la PC de juego** que lea esa memoria y la reenvíe por UDP a `ingest`.
+**Hay una vía viable, pero no por UDP.** Assetto Corsa Rally (ACR) no envía telemetría por la red. La expone en **memoria compartida de Windows**, como los demás juegos de Kunos. Para traerla al servidor hace falta un **agente pequeño en la PC de juego** que lea esa memoria y la reenvíe por UDP a `ingest`.
 
 Antes de implementarlo conviene confirmar la estructura exacta con un volcado real, porque las fuentes no coinciden en el formato y el juego sigue cambiando en cada actualización.
 
@@ -40,7 +40,7 @@ Herramientas que ya la leen: SimHub (desde la 9.10.7, noviembre de 2025), Next L
 ## Propuesta de implementación
 
 ```
-PC de juego (Windows)                         Optiplex
+PC de juego (Windows)                         servidor
 ACR --memoria compartida--> acr-agent --UDP--> ingest (parser ACR) --> dashboard / DB
 ```
 

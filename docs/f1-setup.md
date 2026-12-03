@@ -29,7 +29,7 @@ Menú principal: **Settings > Telemetry Settings**
 | ------------------ | --------------------------------------------------------------------------------- |
 | UDP Telemetry      | On                                                                                |
 | UDP Broadcast Mode | Off                                                                               |
-| UDP IP Address     | IP del Optiplex en la LAN (o su IP de Tailscale)                                  |
+| UDP IP Address     | IP del servidor en la LAN (o su IP de Tailscale)                                  |
 | UDP Port           | `20777`                                                                           |
 | UDP Send Rate      | `60Hz` (el dashboard necesita 30 Hz o más para verse fluido)                      |
 | UDP Format         | `2025`                                                                            |
@@ -43,7 +43,7 @@ F1 25 recibió un "2026 Season Pack" que añade un formato UDP `2026` (hasta 24 
 
 ## Comprobar que llegan datos
 
-Sal a pista y mira `http://<optiplex>:3000/health`:
+Sal a pista y mira `http://<IP-del-servidor>:8080/health`:
 
 ```json
 { "game": "f1", "port": 20777, "received": 16460, "parsed": 4081, "control": 12379, "dropped": {} }

@@ -1,10 +1,10 @@
 # Primera prueba con juegos reales
 
-El stack corre en el Optiplex (`192.168.1.50`), con la grabación de paquetes crudos activada (`RECORD_DIR=/captures` en `.env`). Cada sesión de manejo alimenta el dashboard y, a la vez, guarda capturas en `captures/<juego>/` para validar los parsers.
+Guía para comprobar un juego nuevo o un parser recién cambiado. Supone el stack desplegado ([deploy.md](deploy.md)) en un servidor con IP de LAN `192.168.1.50` (usa la tuya) y la grabación de paquetes crudos activada (`RECORD_DIR=/captures` en `.env`). Cada sesión de manejo alimenta el dashboard y, a la vez, guarda capturas en `captures/<juego>/` para validar los parsers.
 
 ## 0. Antes de abrir el juego (PC con Windows)
 
-1. Abre `http://192.168.1.50:8080` en el navegador de la PC, o en el celular o tablet. Debe cargar y mostrar **"Sin datos del juego"**: eso confirma que la red llega al Optiplex.
+1. Abre `http://192.168.1.50:8080` en el navegador de la PC, o en el celular o tablet. Debe cargar y mostrar **"Sin datos del juego"**: eso confirma que la red llega al servidor.
 2. Deja abierta, en otra pestaña, `http://192.168.1.50:8080/health`. Recárgala para ver los contadores `received`, `parsed` y `dropped` de cada juego.
 
 En Windows no hay que abrir nada en el firewall: los juegos solo envían UDP.
@@ -41,19 +41,19 @@ Haz unas vueltas en una práctica. Si el formato queda en Sled, `/health` muestr
 
 ## 3. EA SPORTS WRC (puerto 20778)
 
-Sigue [wrc-setup.md](wrc-setup.md): copia `docs/wrc/simracinghub.json` a `Documents\My Games\WRC\telemetry\udp\`, añade las tres entradas a `config.json` **sin borrar las existentes** y con la IP `192.168.1.50`, y revisa `log.txt` al arrancar.
+Sigue [wrc-setup.md](wrc-setup.md): copia `docs/wrc/simracinghub.json` a `Documents\My Games\WRC\telemetry\udp\`, añade las cinco entradas a `config.json` **sin borrar las existentes** y con la IP del servidor, y revisa `log.txt` al arrancar.
 
-Corre **una etapa completa**, de la salida a la meta. Si puedes, corre otra y abandónala a mitad de camino, para ver cómo se cierra una sesión sin tiempo.
+Corre **una etapa completa**, de la salida a la meta, con una pausa de más de 30 s a mitad de camino: debe quedar una sola sesión con el tiempo de la etapa. Si puedes, corre otra y abandónala, para ver cómo se cierra una sesión sin tiempo.
 
 ## 4. Assetto Corsa Rally
 
-Todavía no: necesita el agente de memoria compartida para Windows (ver [acr-research.md](acr-research.md)). Será el siguiente paso, después de validar los otros juegos.
+Todavía no soportado: necesita un agente de memoria compartida para Windows (ver [acr-research.md](acr-research.md)).
 
 ## Después de manejar
 
-Avísame cuando termines cada juego. Desde el Optiplex reviso los logs (`docker compose logs ingest`), las capturas de `captures/<juego>/` y las sesiones guardadas (`/api/sessions`). Con eso:
+En el servidor, revisa los logs (`docker compose logs ingest`), las capturas de `captures/<juego>/` y las sesiones guardadas (en el dashboard o en `/api/sessions`). Con eso:
 
-- valido cada parser con datos reales y guardo algunas capturas como fixtures en `packages/parsers/fixtures/<juego>/`;
-- corrijo lo que haya quedado como supuesto: codificación de marchas en Forza, unidad de temperatura de neumáticos, signo de las fuerzas G, ejes de WRC y cuándo llega `session_end`.
+- elige algunas capturas representativas y cópialas como fixtures a `packages/parsers/fixtures/<juego>/` (con nombres descriptivos, por ejemplo `fh6-reverse.bin`); `npx nx test parsers` las valida;
+- si algo no cuadra (una marcha mal mostrada, una unidad o un signo), las capturas permiten reproducirlo en un test antes de corregir el parser. Si encuentras un problema, abre un issue y adjunta las capturas.
 
 Al terminar las pruebas, desactiva la grabación (`RECORD_DIR=` vacío en `.env` y `docker compose up -d`).

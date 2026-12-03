@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - Forza Horizon 5
+        - Forza Horizon 6
+        - Forza Motorsport
+        - EA SPORTS WRC
+        - F1 25
+        - Not game-specific
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and game version
+      placeholder: PC (Steam), game version 1.x
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: health
+    attributes:
+      label: /health output and relevant logs
+      description: The `sources` entry of your game from `/health`, and `docker compose logs ingest` if packets are dropped. Remove any IPs or emails you don't want to share.
+      render: json
+  - type: markdown
+    attributes:
+      value: Packet captures (`captures/<game>/*.bin`) help a lot. Attach a few in a zip if you can.

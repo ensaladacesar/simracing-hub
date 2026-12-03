@@ -1,0 +1,27 @@
+name: New game or telemetry data
+description: Support a new game, or data a supported game sends that isn't used yet
+labels: [enhancement, parser]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game and platform
+    validations:
+      required: true
+  - type: textarea
+    id: docs
+    attributes:
+      label: Official telemetry documentation
+      description: Links to the game's official UDP or shared-memory documentation. Parsers are built from official sources and validated with real captures.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What data would you like to see?
+  - type: checkboxes
+    id: captures
+    attributes:
+      label: Captures
+      options:
+        - label: I can record packet captures from this game (see CONTRIBUTING.md)

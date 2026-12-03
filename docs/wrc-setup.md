@@ -53,7 +53,7 @@ No la modifiques: `ingest` identifica cada paquete por su tamaño exacto. Si cam
 
 **Haz una copia de `config.json` antes de tocarlo.** Otras herramientas (SimHub, Simucube Tuner, apps de copiloto) añaden sus propias entradas, y algunas reescriben el archivo completo. Este proyecto solo agrega tres entradas al final de la lista `udp.packets`.
 
-Abre `config.json` y, dentro de `"udp": { "packets": [ ... ] }`, añade estas cinco entradas después de la última existente (cuidado con la coma entre entradas). `192.168.1.50` es la IP del Optiplex en la LAN; por Tailscale sería `100.x.y.z`:
+Abre `config.json` y, dentro de `"udp": { "packets": [ ... ] }`, añade estas cinco entradas después de la última existente (cuidado con la coma entre entradas). `192.168.1.50` es una IP de ejemplo: usa la de tu servidor en la LAN (o su IP de Tailscale):
 
 ```json
 {
