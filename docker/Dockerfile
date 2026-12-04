@@ -41,7 +41,7 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
 CMD ["node", "main.js"]
 
 # --- dashboard: nginx serving the Angular build, proxying to ingest ----------
-FROM nginx:1.30-alpine AS dashboard
+FROM nginx:1.31-alpine AS dashboard
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/dist/apps/dashboard/browser/ /usr/share/nginx/html/
 # Fail the build, not the container, on a config error.
