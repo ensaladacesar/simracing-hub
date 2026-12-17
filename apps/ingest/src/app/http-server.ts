@@ -1,9 +1,11 @@
 import fastifyCookie from '@fastify/cookie';
+import { compareLaps, type CompareSample } from '@simracing/analysis';
 import {
   API_PREFIX,
   PASSWORD_MIN_LENGTH,
   type AuthState,
   type AuthUser,
+  type LapSample,
 } from '@simracing/telemetry-core';
 import Fastify, {
   type FastifyInstance,
@@ -66,6 +68,8 @@ const sessionsQuery = z.object({
   limit: z.coerce.number().int().min(1).optional(),
   before: z.iso.datetime({ offset: true }).optional(),
 });
+// Either "<lapNumber>" (same session) or "<sessionId>:<lapNumber>".
+const compareQuery = z.object({ ref: z.string().min(1) });
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
@@ -179,7 +183,73 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
     },
   );
 
+  app.get<{
+    Params: { id: string; lap: string };
+    Querystring: { ref: string };
+  }>(`${API_PREFIX}/sessions/:id/laps/:lap/compare`, async (request, reply) => {
+    const s = requireStore(reply);
+    if (!s) return reply;
+    const id = uuid.parse(request.params.id);
+    const lap = z.coerce.number().int().min(0).parse(request.params.lap);
+    const { ref } = compareQuery.parse(request.query);
+    const [refSessionId, refLap] = parseLapRef(ref, id);
+
+    const [lapRows, refRows] = await Promise.all([
+      s.getLapSamples(id, lap),
+      s.getLapSamples(refSessionId, refLap),
+    ]);
+    const lapSamples = toCompareSamples(lapRows);
+    const refSamples = toCompareSamples(refRows);
+    if (lapSamples.length === 0 || refSamples.length === 0) {
+      return reply.code(404).send({ error: 'lap not found' });
+    }
+    return compareLaps(lapSamples, refSamples);
+  });
+
   return app;
+}
+
+/** `"<lapNumber>"` compares within the same session; `"<sessionId>:<lapNumber>"` crosses sessions. */
+function parseLapRef(ref: string, defaultSessionId: string): [string, number] {
+  const sep = ref.indexOf(':');
+  if (sep === -1) {
+    return [defaultSessionId, z.coerce.number().int().min(0).parse(ref)];
+  }
+  return [
+    uuid.parse(ref.slice(0, sep)),
+    z.coerce.number().int().min(0).parse(ref.slice(sep + 1)),
+  ];
+}
+
+/** Drops samples missing a field `compareLaps` needs, then sorts by distance. */
+function toCompareSamples(rows: LapSample[]): CompareSample[] {
+  return rows
+    .filter(
+      (
+        r,
+      ): r is LapSample &
+        Required<
+          Pick<
+            LapSample,
+            'lapDistanceM' | 'lapTimeS' | 'speedMps' | 'steer' | 'accelLat' | 'brake'
+          >
+        > =>
+        r.lapDistanceM !== undefined &&
+        r.lapTimeS !== undefined &&
+        r.speedMps !== undefined &&
+        r.steer !== undefined &&
+        r.accelLat !== undefined &&
+        r.brake !== undefined,
+    )
+    .map((r) => ({
+      lapDistanceM: r.lapDistanceM,
+      lapTimeS: r.lapTimeS,
+      speedMps: r.speedMps,
+      steer: r.steer,
+      accelLat: r.accelLat,
+      brake: r.brake,
+    }))
+    .sort((a, b) => a.lapDistanceM - b.lapDistanceM);
 }
 
 function registerAuthRoutes(

@@ -28,10 +28,10 @@ describe('CarSim', () => {
   it('uses the gearbox and stays within the rev range', () => {
     const gears = new Set(states.map((s) => s.gear));
     expect(gears.size).toBeGreaterThanOrEqual(4);
-    for (const s of states) {
-      expect(s.rpm).toBeGreaterThanOrEqual(DEFAULT_CAR.rpmIdle);
-      expect(s.rpm).toBeLessThanOrEqual(DEFAULT_CAR.rpmMax);
-    }
+    // Plain comparisons: one expect per state would be ~12,000 calls.
+    const rpms = states.map((s) => s.rpm);
+    expect(Math.min(...rpms)).toBeGreaterThanOrEqual(DEFAULT_CAR.rpmIdle);
+    expect(Math.max(...rpms)).toBeLessThanOrEqual(DEFAULT_CAR.rpmMax);
   });
 
   it('produces pedals, steering and g-forces in range', () => {
@@ -39,14 +39,15 @@ describe('CarSim', () => {
     expect(states.some((s) => s.brake > 0.5)).toBe(true);
     expect(states.some((s) => s.steer > 0)).toBe(true);
     expect(states.some((s) => Math.abs(s.accel.x) > 10)).toBe(true);
-    for (const s of states) {
-      expect(s.throttle * s.brake).toBe(0);
-      expect(Math.abs(s.steer)).toBeLessThanOrEqual(1);
-      expect(Math.abs(s.accel.x)).toBeLessThanOrEqual(14.5);
-      for (const temp of Object.values(s.tireTempC)) {
-        expect(temp).toBeGreaterThan(29);
-        expect(temp).toBeLessThan(130);
-      }
-    }
+    const temps = states.flatMap((s) => Object.values(s.tireTempC));
+    expect(states.filter((s) => s.throttle * s.brake !== 0)).toEqual([]);
+    expect(
+      Math.max(...states.map((s) => Math.abs(s.steer))),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.max(...states.map((s) => Math.abs(s.accel.x))),
+    ).toBeLessThanOrEqual(14.5);
+    expect(Math.min(...temps)).toBeGreaterThan(29);
+    expect(Math.max(...temps)).toBeLessThan(130);
   });
 });
