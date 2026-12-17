@@ -21,3 +21,19 @@
 - The `nx-generate` skill handles generator discovery internally - don't call nx_docs just to look up generator syntax
 
 <!-- nx configuration end-->
+
+# GitNexus (local code-graph index)
+
+See the `gitnexus-workflow` skill for exact commands. In short: the repo has a
+local GitNexus index (`.gitnexus/`, gitignored, machine-specific). Keep it fresh
+with `gitnexus analyze --index-only` before relying on it — it's anchored to
+whatever commit it last indexed.
+
+- Before touching an unfamiliar area: `gitnexus query "<concept>"` or
+  `gitnexus context <symbol>` instead of reading file by file.
+- Before changing a widely-used symbol: `gitnexus impact <symbol>` to see what
+  depends on it.
+- **Standard step before opening any PR**: run
+  `gitnexus detect-changes --scope compare --base-ref main` and
+  `gitnexus check --cycles`, and summarize what they found in the PR description
+  (which symbols/flows the change actually touched, not just the raw diff).
