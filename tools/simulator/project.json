@@ -2,7 +2,7 @@
   "name": "simulator",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "tools/simulator/src",
-  "projectType": "application",
+  "projectType": "library",
   "tags": ["type:tool"],
   "targets": {
     "start": {
