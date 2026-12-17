@@ -10,7 +10,6 @@
   "scripts": {},
   "private": true,
   "dependencies": {
-    "@angular-devkit/build-angular": "~22.2.0",
     "@angular/common": "~22.3.3",
     "@angular/compiler": "~22.3.3",
     "@angular/core": "~22.3.3",
