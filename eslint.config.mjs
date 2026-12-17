@@ -30,11 +30,21 @@ export default [
             },
             {
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:core', 'type:parsers'],
+              onlyDependOnLibsWithTags: [
+                'type:core',
+                'type:parsers',
+                'type:analysis',
+              ],
             },
             {
               sourceTag: 'type:tool',
               onlyDependOnLibsWithTags: ['type:core', 'type:parsers'],
+            },
+            {
+              // `type:tool` only for tests: the simulator generates laps
+              // with known corner geometry to check detection against.
+              sourceTag: 'type:analysis',
+              onlyDependOnLibsWithTags: ['type:core', 'type:tool'],
             },
           ],
         },

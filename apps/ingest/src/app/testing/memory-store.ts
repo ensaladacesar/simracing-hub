@@ -123,11 +123,24 @@ export class MemoryStore implements TelemetryStore, UserStore {
   async getLapSamples(sessionId: string, lapNumber: number) {
     return this.samples
       .filter((s) => s.sessionId === sessionId && s.lapNumber === lapNumber)
-      .map((s): LapSample => ({
-        time: new Date(s.time).toISOString(),
-        speedMps: s.speedMps,
-        lapDistanceM: s.lapDistanceM,
-      }));
+      .map(
+        (s): LapSample => ({
+          time: new Date(s.time).toISOString(),
+          lapTimeS: s.lapTimeS,
+          lapDistanceM: s.lapDistanceM,
+          speedMps: s.speedMps,
+          rpm: s.rpm,
+          gear: s.gear,
+          throttle: s.throttle,
+          brake: s.brake,
+          steer: s.steer,
+          accelLat: s.accelLat,
+          accelLong: s.accelLong,
+          x: s.posX,
+          y: s.posY,
+          z: s.posZ,
+        }),
+      );
   }
 
   async close(): Promise<void> {

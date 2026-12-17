@@ -102,6 +102,19 @@ describe('persistence and REST API', () => {
       },
       { timeout: 3000 },
     );
+
+    // A lap compared against itself has no delta anywhere.
+    const compare = await get(`/sessions/${id}/laps/1/compare?ref=1`);
+    expect(compare.status).toBe(200);
+    expect(compare.body.deltaTotalS).toBe(0);
+    expect(Array.isArray(compare.body.corners)).toBe(true);
+
+    expect((await get(`/sessions/${id}/laps/1/compare?ref=99`)).status).toBe(
+      404,
+    );
+    expect(
+      (await get(`/sessions/${id}/laps/1/compare?ref=${id}:99`)).status,
+    ).toBe(404);
   });
 
   it('ends open sessions with reason shutdown on close', async () => {
@@ -121,6 +134,15 @@ describe('persistence and REST API', () => {
     ['/sessions/not-a-uuid', 400],
     ['/sessions/00000000-0000-4000-8000-000000000000', 404],
     ['/sessions/00000000-0000-4000-8000-000000000000/laps/x/samples', 400],
+    ['/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare', 400],
+    [
+      '/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare?ref=x',
+      400,
+    ],
+    [
+      '/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare?ref=1',
+      404,
+    ],
     ['/nope', 404],
   ])('GET %s -> %i', async (path, status) => {
     expect((await get(path)).status).toBe(status);
