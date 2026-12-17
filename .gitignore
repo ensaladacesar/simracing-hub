@@ -62,3 +62,6 @@ __screenshots__/
 
 # Raw packet captures from ingest (copy chosen ones to packages/parsers/fixtures)
 captures/
+
+# GitNexus local code-graph index (machine-specific, rebuilds on demand)
+.gitnexus/

@@ -9,6 +9,20 @@ Thanks for helping! Issues and pull requests are welcome in English or Spanish (
 - **New games or data.** Open an issue first with links to the game's official telemetry documentation.
 - **Code and docs.** Pick an issue, or propose a change in one before starting something large.
 
+## Before starting a `good first issue` or `help wanted` issue
+
+For these, write a short spec as a comment on the issue before opening a pull
+request with code, and wait for a maintainer to approve it. Keep it short:
+
+- Inputs/outputs, or the exact API/function contract affected.
+- At least two edge cases you considered.
+- What's explicitly out of scope for this issue.
+
+This is only required for issues opened for outside contributors — it exists so
+you don't spend time on an approach that gets rejected after the fact. Issues
+without those labels don't need this step; their one-line acceptance criteria is
+enough.
+
 ## Development setup
 
 Requirements: Node 24, Docker.
