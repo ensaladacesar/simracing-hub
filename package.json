@@ -71,7 +71,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-playwright": "^1.6.2",
+    "eslint-plugin-playwright": "^2.12.3",
     "jiti": "2.7.0",
     "jsdom": "~22.1.0",
     "jsonc-eslint-parser": "^2.1.0",
