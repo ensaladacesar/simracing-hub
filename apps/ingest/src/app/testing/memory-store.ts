@@ -1,5 +1,6 @@
 import type {
   LapSample,
+  ReferenceLap,
   SessionDetail,
   TelemetryEvent,
 } from '@simracing/telemetry-core';
@@ -19,6 +20,7 @@ export class MemoryStore implements TelemetryStore, UserStore {
   readonly samples: SampleRow[] = [];
   readonly users: UserRecord[] = [];
   readonly authSessions: (AuthSessionRecord & { tokenHash: Buffer })[] = [];
+  readonly referenceLaps = new Map<string, ReferenceLap>();
   failWrites = false;
   /** Overridable clock for session expiry. */
   now = () => Date.now();
@@ -143,6 +145,14 @@ export class MemoryStore implements TelemetryStore, UserStore {
       );
   }
 
+  async setReferenceLap(trackId: string, lap: ReferenceLap): Promise<void> {
+    this.referenceLaps.set(trackId, lap);
+  }
+
+  async getReferenceLap(trackId: string): Promise<ReferenceLap | null> {
+    return this.referenceLaps.get(trackId) ?? null;
+  }
+
   async close(): Promise<void> {
     return;
   }
@@ -154,6 +164,8 @@ export class MemoryStore implements TelemetryStore, UserStore {
         sessions.set(e.sessionId, {
           id: e.sessionId,
           game: e.game,
+          carId: e.carId,
+          trackId: e.trackId,
           startedAt: new Date(e.at).toISOString(),
           lapCount: 0,
           laps: [],

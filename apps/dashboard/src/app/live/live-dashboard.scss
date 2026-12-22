@@ -17,6 +17,12 @@ header {
     font-size: 1.1rem;
     letter-spacing: 0.04em;
   }
+
+  a {
+    color: var(--text);
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
 }
 
 main {

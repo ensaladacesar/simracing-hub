@@ -99,4 +99,18 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX auth_sessions_expires_idx ON auth_sessions (expires_at);
     `,
   },
+  {
+    version: 3,
+    name: 'reference laps',
+    sql: /* sql */ `
+      -- One reference lap per track, used to compare future laps against it
+      -- by default. Replacing it is just setting a new row (no history kept).
+      CREATE TABLE reference_laps (
+        track_id    text PRIMARY KEY,
+        session_id  uuid NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        lap_number  integer NOT NULL,
+        set_at      timestamptz NOT NULL DEFAULT now()
+      );
+    `,
+  },
 ];

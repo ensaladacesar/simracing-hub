@@ -1,5 +1,6 @@
 import type {
   LapSample,
+  ReferenceLap,
   SessionDetail,
   SessionSummary,
   TelemetryEvent,
@@ -50,5 +51,8 @@ export interface TelemetryStore {
   listSessions(query: ListSessionsQuery): Promise<SessionSummary[]>;
   getSession(id: string): Promise<SessionDetail | null>;
   getLapSamples(sessionId: string, lapNumber: number): Promise<LapSample[]>;
+  /** Marks a lap as the one to compare future laps on this track against. */
+  setReferenceLap(trackId: string, lap: ReferenceLap): Promise<void>;
+  getReferenceLap(trackId: string): Promise<ReferenceLap | null>;
   close(): Promise<void>;
 }

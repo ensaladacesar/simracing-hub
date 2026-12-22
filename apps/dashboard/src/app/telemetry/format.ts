@@ -20,6 +20,15 @@ export function formatLapTime(seconds: number | undefined): string {
   return `${minutes}:${String(secs).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
 }
 
+/** "+0.12s" lost, "−0.08s" gained, or a dash when there is nothing to show. */
+export function formatDeltaS(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
+    return '–';
+  }
+  const sign = seconds > 0 ? '+' : seconds < 0 ? '−' : '';
+  return `${sign}${Math.abs(seconds).toFixed(2)}s`;
+}
+
 export function speedKmh(speedMps: number | undefined): number {
   return speedMps === undefined ? 0 : Math.max(0, mpsToKmh(speedMps));
 }

@@ -1,6 +1,7 @@
 import {
   brakeTempBand,
   slipState,
+  formatDeltaS,
   formatGear,
   formatLapTime,
   percent,
@@ -22,6 +23,14 @@ describe('format', () => {
     expect(formatLapTime(5.05)).toBe('0:05.050');
     expect(formatLapTime(0)).toBe('–:––.–––');
     expect(formatLapTime(undefined)).toBe('–:––.–––');
+  });
+
+  it('formats lap time deltas', () => {
+    expect(formatDeltaS(0.123)).toBe('+0.12s');
+    expect(formatDeltaS(-0.08)).toBe('−0.08s');
+    expect(formatDeltaS(0)).toBe('0.00s');
+    expect(formatDeltaS(null)).toBe('–');
+    expect(formatDeltaS(undefined)).toBe('–');
   });
 
   it('converts speed and percentages', () => {

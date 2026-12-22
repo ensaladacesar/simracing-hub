@@ -44,9 +44,16 @@ export interface LapSample {
   /** Lateral and longitudinal acceleration, m/s². */
   accelLat?: number;
   accelLong?: number;
+  /** World position; `y` is up, so `x`/`z` is the track's horizontal plane. */
   x?: number;
   y?: number;
   z?: number;
+}
+
+/** GET/PUT /api/tracks/:trackId/reference-lap */
+export interface ReferenceLap {
+  sessionId: string;
+  lapNumber: number;
 }
 
 // --- Authentication (/api/auth) ---

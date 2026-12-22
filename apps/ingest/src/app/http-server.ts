@@ -68,8 +68,13 @@ const sessionsQuery = z.object({
   limit: z.coerce.number().int().min(1).optional(),
   before: z.iso.datetime({ offset: true }).optional(),
 });
-// Either "<lapNumber>" (same session) or "<sessionId>:<lapNumber>".
-const compareQuery = z.object({ ref: z.string().min(1) });
+// Either "<lapNumber>" (same session) or "<sessionId>:<lapNumber>"; omitted
+// to use the track's marked reference lap instead.
+const compareQuery = z.object({ ref: z.string().min(1).optional() });
+const setReferenceLapBody = z.object({
+  sessionId: uuid,
+  lapNumber: z.coerce.number().int().min(0),
+});
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
@@ -185,14 +190,30 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
 
   app.get<{
     Params: { id: string; lap: string };
-    Querystring: { ref: string };
+    Querystring: { ref?: string };
   }>(`${API_PREFIX}/sessions/:id/laps/:lap/compare`, async (request, reply) => {
     const s = requireStore(reply);
     if (!s) return reply;
     const id = uuid.parse(request.params.id);
     const lap = z.coerce.number().int().min(0).parse(request.params.lap);
     const { ref } = compareQuery.parse(request.query);
-    const [refSessionId, refLap] = parseLapRef(ref, id);
+
+    let refSessionId: string;
+    let refLap: number;
+    if (ref) {
+      [refSessionId, refLap] = parseLapRef(ref, id);
+    } else {
+      const session = await s.getSession(id);
+      const trackId = session?.trackId;
+      const reference = trackId ? await s.getReferenceLap(trackId) : null;
+      if (!reference) {
+        return reply
+          .code(404)
+          .send({ error: 'no reference lap set for this track' });
+      }
+      refSessionId = reference.sessionId;
+      refLap = reference.lapNumber;
+    }
 
     const [lapRows, refRows] = await Promise.all([
       s.getLapSamples(id, lap),
@@ -205,6 +226,30 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
     }
     return compareLaps(lapSamples, refSamples);
   });
+
+  app.get<{ Params: { trackId: string } }>(
+    `${API_PREFIX}/tracks/:trackId/reference-lap`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      const reference = await s.getReferenceLap(request.params.trackId);
+      if (!reference) {
+        return reply.code(404).send({ error: 'no reference lap set' });
+      }
+      return reference;
+    },
+  );
+
+  app.put<{ Params: { trackId: string } }>(
+    `${API_PREFIX}/tracks/:trackId/reference-lap`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      const body = setReferenceLapBody.parse(request.body);
+      await s.setReferenceLap(request.params.trackId, body);
+      return reply.code(204).send();
+    },
+  );
 
   return app;
 }
