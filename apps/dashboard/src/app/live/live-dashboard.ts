@@ -7,6 +7,7 @@ import {
   inject,
   linkedSignal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { TelemetryFrame } from '@simracing/telemetry-core';
 import { TelemetryService } from '../telemetry/telemetry.service';
 import { speedKmh } from '../telemetry/format';
@@ -35,6 +36,7 @@ const FALLBACK_RPM_MAX = 8000;
     GameSelector,
     LapInfo,
     Pedals,
+    RouterLink,
     ShiftLights,
     Speedometer,
     Tachometer,

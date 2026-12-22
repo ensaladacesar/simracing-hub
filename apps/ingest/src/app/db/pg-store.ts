@@ -1,6 +1,7 @@
 import {
   isGameId,
   type LapSample,
+  type ReferenceLap,
   type SessionDetail,
   type SessionSummary,
   type TelemetryEvent,
@@ -247,6 +248,29 @@ export class PgStore implements TelemetryStore, UserStore {
           z: r.pos_z,
         }) as LapSample,
     );
+  }
+
+  async setReferenceLap(trackId: string, lap: ReferenceLap): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO reference_laps (track_id, session_id, lap_number, set_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (track_id)
+       DO UPDATE SET session_id = $2, lap_number = $3, set_at = now()`,
+      [trackId, lap.sessionId, lap.lapNumber],
+    );
+  }
+
+  async getReferenceLap(trackId: string): Promise<ReferenceLap | null> {
+    const { rows } = await this.pool.query<{
+      session_id: string;
+      lap_number: number;
+    }>(
+      'SELECT session_id, lap_number FROM reference_laps WHERE track_id = $1',
+      [trackId],
+    );
+    return rows[0]
+      ? { sessionId: rows[0].session_id, lapNumber: rows[0].lap_number }
+      : null;
   }
 
   // --- Users and login sessions ---------------------------------------------

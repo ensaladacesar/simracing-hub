@@ -24,6 +24,14 @@ describe('persistence and REST API', () => {
     const res = await fetch(`${base()}${path}`, { headers: { cookie } });
     return { status: res.status, body: await res.json() };
   };
+  const put = async (path: string, body: unknown) => {
+    const res = await fetch(`${base()}${path}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status };
+  };
 
   /** Creates the first account and keeps its session cookie. */
   async function signIn(): Promise<void> {
@@ -117,6 +125,46 @@ describe('persistence and REST API', () => {
     ).toBe(404);
   });
 
+  it('marks and uses a reference lap for comparisons without ?ref', async () => {
+    const sessionId = '11111111-1111-4111-8111-111111111111';
+    const trackId = 'horizon-test-track';
+    const at = Date.now();
+    await store.recordEvent({
+      type: 'SessionStarted',
+      sessionId,
+      game: 'forza-horizon',
+      at,
+      trackId,
+    });
+    await store.recordEvent({
+      type: 'LapCompleted',
+      sessionId,
+      game: 'forza-horizon',
+      at,
+      lapNumber: 1,
+      lapTimeS: 61.5,
+    });
+    await store.insertSamples([
+      { time: at, sessionId, lapNumber: 1, lapTimeS: 0, lapDistanceM: 0, speedMps: 40, steer: 0, accelLat: 0, brake: 0 },
+      { time: at + 61_500, sessionId, lapNumber: 1, lapTimeS: 61.5, lapDistanceM: 1000, speedMps: 40, steer: 0, accelLat: 0, brake: 0 },
+    ]);
+
+    expect((await get(`/sessions/${sessionId}/laps/1/compare`)).status).toBe(404);
+    expect((await get(`/tracks/${trackId}/reference-lap`)).status).toBe(404);
+
+    expect(
+      (await put(`/tracks/${trackId}/reference-lap`, { sessionId, lapNumber: 1 }))
+        .status,
+    ).toBe(204);
+
+    const marked = await get(`/tracks/${trackId}/reference-lap`);
+    expect(marked.body).toEqual({ sessionId, lapNumber: 1 });
+
+    const compare = await get(`/sessions/${sessionId}/laps/1/compare`);
+    expect(compare.status).toBe(200);
+    expect(compare.body.deltaTotalS).toBe(0);
+  });
+
   it('ends open sessions with reason shutdown on close', async () => {
     await sendUdp([encodePacket(FORZA_HORIZON, { IsRaceOn: 1 })]);
     await vi.waitFor(() => expect(store.events).toHaveLength(1));
@@ -134,7 +182,8 @@ describe('persistence and REST API', () => {
     ['/sessions/not-a-uuid', 400],
     ['/sessions/00000000-0000-4000-8000-000000000000', 404],
     ['/sessions/00000000-0000-4000-8000-000000000000/laps/x/samples', 400],
-    ['/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare', 400],
+    ['/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare', 404],
+    ['/tracks/unknown-track/reference-lap', 404],
     [
       '/sessions/00000000-0000-4000-8000-000000000000/laps/1/compare?ref=x',
       400,

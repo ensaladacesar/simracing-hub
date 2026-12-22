@@ -21,5 +21,25 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('./live/live-dashboard').then((m) => m.LiveDashboard),
   },
+  {
+    path: 'sessions',
+    title: 'Sesiones · SimRacing Hub',
+    canActivate: [requireAuth],
+    loadComponent: () =>
+      import('./sessions/session-list').then((m) => m.SessionList),
+  },
+  {
+    path: 'sessions/:id',
+    title: 'Sesión · SimRacing Hub',
+    canActivate: [requireAuth],
+    loadComponent: () =>
+      import('./sessions/session-detail').then((m) => m.SessionDetailPage),
+  },
+  {
+    path: 'sessions/:id/laps/:lap',
+    title: 'Delta de vuelta · SimRacing Hub',
+    canActivate: [requireAuth],
+    loadComponent: () => import('./sessions/lap-delta').then((m) => m.LapDelta),
+  },
   { path: '**', redirectTo: '' },
 ];
