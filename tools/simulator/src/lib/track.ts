@@ -21,9 +21,16 @@ export interface TrackSample {
   speedLimit: number;
 }
 
+export interface TrackCorner {
+  startM: number;
+  endM: number;
+}
+
 export interface Track {
   length: number;
   samples: TrackSample[];
+  /** In lap order; `corners[0]` is "corner 1" for `--fault` flags. */
+  corners: TrackCorner[];
   /** Interpolation-free lookup; `distance` wraps around the lap. */
   at(distance: number): TrackSample;
 }
@@ -66,9 +73,11 @@ export function buildTrack(
   step = 1,
 ): Track {
   const samples: TrackSample[] = [];
+  const corners: TrackCorner[] = [];
   let x = 0;
   let z = 0;
   let heading = 0;
+  let segmentStartM = 0;
 
   for (const segment of segments) {
     const length =
@@ -84,6 +93,9 @@ export function buildTrack(
             limits.topSpeed,
             Math.sqrt(limits.lateralAccel / Math.abs(curvature)),
           );
+    if (segment.kind === 'corner') {
+      corners.push({ startM: segmentStartM, endM: segmentStartM + length });
+    }
 
     for (let d = 0; d < length; d += step) {
       samples.push({ x, z, heading, curvature, speedLimit: cornerLimit });
@@ -93,6 +105,7 @@ export function buildTrack(
       z += Math.cos(mid) * ds;
       heading += curvature * ds;
     }
+    segmentStartM += length;
   }
 
   // Lower each point's limit so the car can always brake for what's ahead.
@@ -110,6 +123,7 @@ export function buildTrack(
   return {
     length,
     samples,
+    corners,
     at(distance) {
       const wrapped = ((distance % length) + length) % length;
       return samples[Math.floor(wrapped / step) % n];

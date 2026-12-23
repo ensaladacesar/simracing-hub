@@ -2,6 +2,7 @@ import { createSocket } from 'node:dgram';
 import { parseArgs } from 'node:util';
 import { CarSim, DEFAULT_CAR, type CarState } from './lib/car-sim';
 import { encodeF1Packets } from './lib/f1-encoder';
+import { parseFault } from './lib/faults';
 import { encodeForza } from './lib/forza-encoder';
 import { buildTrack } from './lib/track';
 import {
@@ -32,6 +33,12 @@ Usage: npx nx start simulator -- [options]
                     20777 F1)
   --rate <hz>       packets per second (default 60)
   --duration <s>    stop after this many seconds (default: run until Ctrl+C)
+  --fault <spec>    inject a known driving mistake, for ground-truth testing;
+                    repeatable. <spec> is "<kind>:corner=<n>:meters=<m>":
+                      late-brake:corner=3:meters=15  (brakes m late for corner n)
+                      timid-exit:corner=1:meters=20  (half throttle for m after
+                                                      corner n's exit)
+                    corners are 1-based, in the order they appear on the lap.
   --help`;
 
 const { values } = parseArgs({
@@ -41,6 +48,7 @@ const { values } = parseArgs({
     port: { type: 'string' },
     rate: { type: 'string', default: '60' },
     duration: { type: 'string' },
+    fault: { type: 'string', multiple: true, default: [] },
     help: { type: 'boolean', default: false },
   },
 });
@@ -63,8 +71,16 @@ if (!Number.isInteger(port) || !(rate > 0) || !(durationS > 0)) {
   process.exit(1);
 }
 
+let faults;
+try {
+  faults = values.fault.map(parseFault);
+} catch (err) {
+  console.error(`${(err as Error).message}\n\n${USAGE}`);
+  process.exit(1);
+}
+
 const track = buildTrack();
-const sim = new CarSim(track);
+const sim = new CarSim(track, DEFAULT_CAR, undefined, faults);
 const socket = createSocket('udp4');
 const dt = 1 / rate;
 const startedAt = performance.now();

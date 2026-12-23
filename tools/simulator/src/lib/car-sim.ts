@@ -1,4 +1,5 @@
 import type { Corner, PerCorner } from '@simracing/telemetry-core';
+import type { Fault } from './faults';
 import { DEFAULT_LIMITS, type GripLimits, type Track } from './track';
 
 /**
@@ -64,6 +65,10 @@ export interface CarState {
 
 const AMBIENT_TIRE_C = 30;
 const CORNERS: Corner[] = ['fl', 'fr', 'rl', 'rr'];
+/** How far before a corner a `late-brake` fault can still apply. */
+const LATE_BRAKE_APPROACH_M = 300;
+/** Acceleration ceiling fraction while a `timid-exit` fault is active. */
+const TIMID_EXIT_ACCEL_FRACTION = 0.5;
 
 export class CarSim {
   readonly state: CarState;
@@ -72,6 +77,7 @@ export class CarSim {
     private readonly track: Track,
     private readonly car: CarSpec = DEFAULT_CAR,
     private readonly limits: GripLimits = DEFAULT_LIMITS,
+    private readonly faults: readonly Fault[] = [],
   ) {
     const start = track.at(0);
     this.state = {
@@ -99,10 +105,17 @@ export class CarSim {
     const s = this.state;
     const { car, limits } = this;
     const here = this.track.at(s.distanceM);
-    const ahead = this.track.at(s.distanceM + s.speedMps * dt);
+    const aheadM = s.distanceM + s.speedMps * dt;
+    // A late-brake fault makes the car read the speed limit `meters` behind
+    // where it actually is, as if it noticed the corner coming up that late.
+    const lateBrakeM = this.lateBrakeOffsetAt(s.distanceM);
+    const ahead = this.track.at(aheadM - lateBrakeM);
 
     // Longitudinal: chase the speed limit with bounded accel and braking.
-    const accelAvailable = car.maxAccel * (1 - s.speedMps / limits.topSpeed);
+    const accelAvailable =
+      car.maxAccel *
+      (1 - s.speedMps / limits.topSpeed) *
+      (this.timidExitActiveAt(s.distanceM) ? TIMID_EXIT_ACCEL_FRACTION : 1);
     const target = ahead.speedLimit * lapPace(s.lapNumber);
     const wanted = (target - s.speedMps) / dt;
     const longAccel = Math.max(
@@ -194,6 +207,42 @@ export class CarSim {
       s.tireTempC[corner] += (target - s.tireTempC[corner]) * rate * dt;
       s.tireTempC[corner] = Math.max(AMBIENT_TIRE_C, s.tireTempC[corner]);
     }
+  }
+
+  /** `meters` of a `late-brake` fault whose corner is coming up next, or 0. */
+  private lateBrakeOffsetAt(distanceM: number): number {
+    for (const fault of this.faults) {
+      if (fault.kind !== 'late-brake') continue;
+      const corner = this.track.corners[fault.corner - 1];
+      if (!corner) continue;
+      if (this.withinLap(distanceM, corner.startM - LATE_BRAKE_APPROACH_M, corner.endM)) {
+        return fault.meters;
+      }
+    }
+    return 0;
+  }
+
+  /** True while a `timid-exit` fault's reduced-throttle zone is active. */
+  private timidExitActiveAt(distanceM: number): boolean {
+    for (const fault of this.faults) {
+      if (fault.kind !== 'timid-exit') continue;
+      const corner = this.track.corners[fault.corner - 1];
+      if (!corner) continue;
+      if (this.withinLap(distanceM, corner.endM, corner.endM + fault.meters)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether `distanceM`, taken modulo the lap, falls within `[fromM, toM)`. */
+  private withinLap(distanceM: number, fromM: number, toM: number): boolean {
+    const length = this.track.length;
+    const wrapped = ((distanceM % length) + length) % length;
+    const from = ((fromM % length) + length) % length;
+    const span = toM - fromM;
+    const offset = ((wrapped - from) % length + length) % length;
+    return offset < span;
   }
 }
 
