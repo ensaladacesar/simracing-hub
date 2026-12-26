@@ -17,6 +17,11 @@ import { SESSION_TTL_MS, type AuthService } from './auth/auth-service';
 import { PASSWORD_MAX_LENGTH } from './auth/passwords';
 import { createRateLimiter } from './auth/rate-limit';
 import type { TelemetryStore } from './db/store';
+import {
+  InstanceCapExceededError,
+  QuotaExceededError,
+  type DebriefService,
+} from './debrief/debrief-service';
 import type { Logger } from './logger';
 
 export const SESSION_COOKIE = 'srh_session';
@@ -40,6 +45,8 @@ export interface HttpServerOptions {
   /** Null when there is no database: auth off, telemetry API answers 503. */
   auth: AuthService | null;
   store: TelemetryStore | null;
+  /** Null when there is no ANTHROPIC_API_KEY: debrief endpoint answers 503. */
+  debriefService: DebriefService | null;
   health: () => unknown;
   logger: Logger;
 }
@@ -75,6 +82,10 @@ const setReferenceLapBody = z.object({
   sessionId: uuid,
   lapNumber: z.coerce.number().int().min(0),
 });
+const debriefBody = z.object({
+  lapNumber: z.coerce.number().int().min(0),
+  ref: z.string().min(1).optional(),
+});
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
@@ -84,7 +95,7 @@ const MAX_LIMIT = 500;
  * WebSocket attaches to `app.server` separately (ws-gateway.ts).
  */
 export function createHttpServer(options: HttpServerOptions): FastifyInstance {
-  const { auth, store, logger } = options;
+  const { auth, store, debriefService, logger } = options;
   // Behind nginx (and Cloudflare): trust X-Forwarded-* for protocol and IP.
   const app = Fastify({
     logger: false,
@@ -226,6 +237,72 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
     }
     return compareLaps(lapSamples, refSamples);
   });
+
+  app.post<{ Params: { id: string } }>(
+    `${API_PREFIX}/sessions/:id/debrief`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      if (!debriefService) {
+        return reply
+          .code(503)
+          .send({ error: 'debrief is disabled (no ANTHROPIC_API_KEY)' });
+      }
+      if (!request.auth) return reply.code(401).send({ error: 'not authenticated' });
+
+      const id = uuid.parse(request.params.id);
+      const body = debriefBody.parse(request.body);
+      const session = await s.getSession(id);
+      if (!session) return reply.code(404).send({ error: 'session not found' });
+
+      let refSessionId: string;
+      let refLap: number;
+      if (body.ref) {
+        [refSessionId, refLap] = parseLapRef(body.ref, id);
+      } else {
+        const trackId = session.trackId;
+        const reference = trackId ? await s.getReferenceLap(trackId) : null;
+        if (!reference) {
+          return reply
+            .code(404)
+            .send({ error: 'no reference lap set for this track' });
+        }
+        refSessionId = reference.sessionId;
+        refLap = reference.lapNumber;
+      }
+
+      const [lapRows, refRows] = await Promise.all([
+        s.getLapSamples(id, body.lapNumber),
+        s.getLapSamples(refSessionId, refLap),
+      ]);
+      const lapSamples = toCompareSamples(lapRows);
+      const refSamples = toCompareSamples(refRows);
+      if (lapSamples.length === 0 || refSamples.length === 0) {
+        return reply.code(404).send({ error: 'lap not found' });
+      }
+      const comparison = compareLaps(lapSamples, refSamples);
+
+      try {
+        return await debriefService.generateDebrief(
+          request.auth.user.id,
+          session.trackId,
+          comparison,
+        );
+      } catch (err) {
+        if (err instanceof QuotaExceededError) {
+          return reply
+            .code(429)
+            .send({ error: 'monthly debrief quota exceeded' });
+        }
+        if (err instanceof InstanceCapExceededError) {
+          return reply
+            .code(503)
+            .send({ error: 'instance debrief budget exceeded for this month' });
+        }
+        throw err;
+      }
+    },
+  );
 
   app.get<{ Params: { trackId: string } }>(
     `${API_PREFIX}/tracks/:trackId/reference-lap`,
