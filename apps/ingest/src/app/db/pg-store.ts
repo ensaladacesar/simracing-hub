@@ -17,7 +17,12 @@ import type {
 import type { Logger } from '../logger';
 import { migrate } from './migrate';
 import { MIGRATIONS } from './migrations';
-import type { ListSessionsQuery, SampleRow, TelemetryStore } from './store';
+import type {
+  DebriefUsage,
+  ListSessionsQuery,
+  SampleRow,
+  TelemetryStore,
+} from './store';
 
 /** Column name, Postgres array type and value for each sample field. */
 const SAMPLE_COLUMNS: [string, string, (r: SampleRow) => unknown][] = [
@@ -271,6 +276,51 @@ export class PgStore implements TelemetryStore, UserStore {
     return rows[0]
       ? { sessionId: rows[0].session_id, lapNumber: rows[0].lap_number }
       : null;
+  }
+
+  async getUserDebriefUsage(
+    userId: string,
+    yearMonth: string,
+  ): Promise<DebriefUsage> {
+    const { rows } = await this.pool.query<{
+      count: number;
+      estimated_cost_usd: number;
+    }>(
+      'SELECT count, estimated_cost_usd FROM debrief_usage WHERE user_id = $1 AND year_month = $2',
+      [userId, yearMonth],
+    );
+    return rows[0]
+      ? { count: rows[0].count, estimatedCostUsd: rows[0].estimated_cost_usd }
+      : { count: 0, estimatedCostUsd: 0 };
+  }
+
+  async getInstanceDebriefUsage(yearMonth: string): Promise<DebriefUsage> {
+    const { rows } = await this.pool.query<{
+      count: string | null;
+      estimated_cost_usd: number | null;
+    }>(
+      'SELECT sum(count) AS count, sum(estimated_cost_usd) AS estimated_cost_usd FROM debrief_usage WHERE year_month = $1',
+      [yearMonth],
+    );
+    return {
+      count: Number(rows[0]?.count ?? 0),
+      estimatedCostUsd: rows[0]?.estimated_cost_usd ?? 0,
+    };
+  }
+
+  async recordDebriefUsage(
+    userId: string,
+    yearMonth: string,
+    costUsd: number,
+  ): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO debrief_usage (user_id, year_month, count, estimated_cost_usd)
+       VALUES ($1, $2, 1, $3)
+       ON CONFLICT (user_id, year_month)
+       DO UPDATE SET count = debrief_usage.count + 1,
+                      estimated_cost_usd = debrief_usage.estimated_cost_usd + $3`,
+      [userId, yearMonth, costUsd],
+    );
   }
 
   // --- Users and login sessions ---------------------------------------------

@@ -32,6 +32,14 @@ describe('persistence and REST API', () => {
     });
     return { status: res.status };
   };
+  const post = async (path: string, body: unknown) => {
+    const res = await fetch(`${base()}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
 
   /** Creates the first account and keeps its session cookie. */
   async function signIn(): Promise<void> {
@@ -123,6 +131,14 @@ describe('persistence and REST API', () => {
     expect(
       (await get(`/sessions/${id}/laps/1/compare?ref=${id}:99`)).status,
     ).toBe(404);
+
+    // No ANTHROPIC_API_KEY in this test's config: debrief is disabled, no
+    // Claude API call is ever attempted.
+    const debrief = await post(`/sessions/${id}/debrief`, {
+      lapNumber: 1,
+      ref: '1',
+    });
+    expect(debrief.status).toBe(503);
   });
 
   it('marks and uses a reference lap for comparisons without ?ref', async () => {

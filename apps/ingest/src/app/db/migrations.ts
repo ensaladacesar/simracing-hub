@@ -113,4 +113,20 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 4,
+    name: 'debrief usage',
+    sql: /* sql */ `
+      -- Per-user, per-month debrief call count and estimated $ cost. The
+      -- instance-wide cap is the SUM of this table for a given month, not a
+      -- separate row, so there is nothing else to keep in sync.
+      CREATE TABLE debrief_usage (
+        user_id             uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        year_month          text NOT NULL,
+        count               integer NOT NULL DEFAULT 0,
+        estimated_cost_usd  double precision NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, year_month)
+      );
+    `,
+  },
 ];

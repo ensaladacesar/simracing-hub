@@ -12,7 +12,12 @@ import type {
   UserRecord,
   UserStore,
 } from '../auth/user-store';
-import type { ListSessionsQuery, SampleRow, TelemetryStore } from '../db/store';
+import type {
+  DebriefUsage,
+  ListSessionsQuery,
+  SampleRow,
+  TelemetryStore,
+} from '../db/store';
 
 /** In-memory TelemetryStore and UserStore for tests. */
 export class MemoryStore implements TelemetryStore, UserStore {
@@ -21,6 +26,8 @@ export class MemoryStore implements TelemetryStore, UserStore {
   readonly users: UserRecord[] = [];
   readonly authSessions: (AuthSessionRecord & { tokenHash: Buffer })[] = [];
   readonly referenceLaps = new Map<string, ReferenceLap>();
+  /** Keyed by `${userId}:${yearMonth}`. */
+  readonly debriefUsage = new Map<string, DebriefUsage>();
   failWrites = false;
   /** Overridable clock for session expiry. */
   now = () => Date.now();
@@ -151,6 +158,46 @@ export class MemoryStore implements TelemetryStore, UserStore {
 
   async getReferenceLap(trackId: string): Promise<ReferenceLap | null> {
     return this.referenceLaps.get(trackId) ?? null;
+  }
+
+  async getUserDebriefUsage(
+    userId: string,
+    yearMonth: string,
+  ): Promise<DebriefUsage> {
+    return (
+      this.debriefUsage.get(`${userId}:${yearMonth}`) ?? {
+        count: 0,
+        estimatedCostUsd: 0,
+      }
+    );
+  }
+
+  async getInstanceDebriefUsage(yearMonth: string): Promise<DebriefUsage> {
+    let count = 0;
+    let estimatedCostUsd = 0;
+    for (const [key, usage] of this.debriefUsage) {
+      if (key.endsWith(`:${yearMonth}`)) {
+        count += usage.count;
+        estimatedCostUsd += usage.estimatedCostUsd;
+      }
+    }
+    return { count, estimatedCostUsd };
+  }
+
+  async recordDebriefUsage(
+    userId: string,
+    yearMonth: string,
+    costUsd: number,
+  ): Promise<void> {
+    const key = `${userId}:${yearMonth}`;
+    const current = this.debriefUsage.get(key) ?? {
+      count: 0,
+      estimatedCostUsd: 0,
+    };
+    this.debriefUsage.set(key, {
+      count: current.count + 1,
+      estimatedCostUsd: current.estimatedCostUsd + costUsd,
+    });
   }
 
   async close(): Promise<void> {
