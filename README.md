@@ -139,7 +139,7 @@ Forgot the admin password? `docker compose exec ingest node main.js user:reset-p
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md) and [docs/plan-users.md](docs/plan-users.md) (Spanish): user settings, sharing sessions and live telemetry between users, track and car catalogues, lap comparison and track maps.
+See [docs/PLAN.md](docs/PLAN.md) and [docs/plan-users.md](docs/plan-users.md) (Spanish): user settings, sharing sessions and live telemetry between users, track and car catalogues, lap comparison and track maps. [docs/README.md](docs/README.md) indexes every doc in the project, including the setup guides linked above.
 
 ## Contributing
 
