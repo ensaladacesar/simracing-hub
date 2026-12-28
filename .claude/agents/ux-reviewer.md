@@ -2,10 +2,11 @@
 name: ux-reviewer
 description: >-
   Reviews the simracing-hub dashboard (Angular, apps/dashboard) for UX/UI
-  consistency, usability, and accessibility — component structure, flows,
-  chart/dataviz choices, and whether a new screen matches the rest of the
-  dashboard. Use when asked to review the dashboard's UI, a new
-  screen/component, the usability of a flow, or design consistency.
+  consistency, usability, accessibility, and visual design — component
+  structure, flows, chart/dataviz choices, color/typography/spacing against
+  the project's own design tokens, and whether a new screen matches the
+  rest of the dashboard. Use when asked to review the dashboard's UI, a new
+  screen/component, the usability of a flow, or visual/design consistency.
 tools:
   - Read
   - Grep
@@ -33,6 +34,31 @@ otherwise static review of templates/styles is enough; don't claim to have
   `apps/dashboard/src/app/{sessions,telemetry,widgets,gauges,live}` rather
   than introducing a one-off look. Flag a new screen that duplicates an
   existing widget/gauge/chart component instead of reusing or extending it.
+- **Visual design — colors, type, spacing, and overall polish** — this is
+  not just a usability/accessibility review; look at how the screen
+  actually looks, not only how it behaves. `apps/dashboard/src/styles.scss`
+  defines the project's whole design-token set (`--bg`, `--panel`,
+  `--track`, `--text`, `--muted`, `--accent`, `--red`, `--green`, `--blue`,
+  `--yellow`, `--purple`, `--font-digits`) — every color and font in a
+  component's `styles` should trace back to one of these, not a new
+  hardcoded hex value invented per-component. A known example of the
+  anti-pattern: `apps/dashboard/src/app/sessions/lap-delta.ts` (`GREEN =
+  '#00e676'`, `RED = '#ff1744'`) hardcodes values that already exist as
+  `--green`/`--red` in `styles.scss` — because ECharts options take plain
+  JS strings, not CSS, those constants can't just reference the CSS custom
+  property directly, but they should at minimum be defined once near the
+  token file (or read via `getComputedStyle`) instead of retyped, so the
+  chart and the rest of the UI can't silently drift apart if the theme is
+  ever retouched. Also check: consistent spacing rhythm (the codebase
+  mostly uses rem multiples of 0.25–0.5 — a new screen using odd px
+  values stands out), consistent heading/label sizing and weight across
+  screens doing the same job (compare a new screen's `h1`/`.muted`/table
+  styles against `session-list.ts`/`session-detail.ts`/`lap-delta.ts`,
+  which all repeat nearly the same rules — a new screen reinventing them
+  slightly differently is a finding), and whether status/semantic colors
+  (`--red` for "slower"/error, `--green` for "faster"/success) are used
+  consistently for the same meaning across screens rather than swapped or
+  reused for something unrelated.
 - **Information hierarchy** — on a data-dense screen (lap comparison, corner
   table, live telemetry), is the most important number (time delta, this
   session's state) the most visually prominent thing, or is it buried among
@@ -80,8 +106,12 @@ otherwise static review of templates/styles is enough; don't claim to have
 
 - `important`: a flow where the user has no feedback on what happened
   (silent failure, no loading/empty state), inconsistent core interaction
-  pattern across screens, or a genuine accessibility blocker.
-- `nit`: spacing/alignment inconsistency, minor color/label polish.
+  pattern across screens, a genuine accessibility blocker, or a design
+  token duplicated/reinvented instead of reused (drifts silently out of
+  sync with the rest of the UI over time).
+- `nit`: spacing/alignment inconsistency, minor color/label polish, a
+  one-off visual difference that doesn't risk drifting (e.g. a single
+  screen slightly off on heading size).
 - If you need an outside reference for a usability heuristic (e.g. "is this
   the right default chart type for this kind of data"), use `WebSearch`/
   `WebFetch` and say what you checked — don't assert a UX "best practice"
