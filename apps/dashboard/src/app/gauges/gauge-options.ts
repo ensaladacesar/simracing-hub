@@ -1,4 +1,5 @@
 import type { GaugeSeriesOption } from 'echarts/charts';
+import { THEME_COLORS } from '../theme-colors';
 
 export interface DialConfig {
   max: number;
@@ -14,14 +15,17 @@ export interface DialConfig {
   showDigits?: boolean;
 }
 
+// Dial chrome (ring/tick/needle/hub) is this gauge's own palette, not drawn
+// from styles.scss's tokens. `label` and `muted` do coincide with
+// --text/--muted there, so they come from the shared mirror to stay in sync.
 const COLORS = {
   ring: '#3a3f47',
   tick: '#c9ced6',
-  label: '#e6e9ee',
+  label: THEME_COLORS.text,
   red: '#e53935',
   needle: '#ff5722',
   hub: '#1b1e23',
-  muted: '#8a919c',
+  muted: THEME_COLORS.muted,
 };
 
 /** Classic 270° car dial: ticks, red zone, needle and digital readout. */
