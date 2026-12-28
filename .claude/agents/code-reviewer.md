@@ -56,6 +56,27 @@ just because you opened the file.
   should have an `api.spec.ts`-style integration test; a fake/mock provider
   (never a real external API call) for anything LLM- or network-backed.
   Missing coverage for a non-trivial new path is a finding, not just a nit.
+  For a route gated by optional config (the `null`-service-when-unconfigured
+  pattern, e.g. `debriefService`/`store` being `null`), check whether
+  `api.spec.ts` only exercises the disabled (503) path — if the route's own
+  logic (status-code mapping, param/ref parsing, auth checks) has no test
+  that goes through `createHttpServer` with the feature actually enabled,
+  that's a coverage gap even if the underlying service has good unit tests
+  in isolation.
+- **Config that's read but never enforced** — for a new `*Config`
+  interface/field parsed in `config.ts` (especially anything named `*Cap*`,
+  `*Limit*`, `*Quota*` that reads like a safety net), grep for where it's
+  actually consumed. A field that's parsed from an env var, documented in
+  `.env.example`, and then never passed into the service/provider that
+  should enforce it is a finding — it looks like protection that isn't
+  there.
+- **Check-then-act races on anything quota/cap/limit-related** — a
+  read-usage-then-conditionally-write pattern (check a count/cost, then call
+  an external paid API, then record the usage) across two separate store
+  calls is not atomic unless the check and the increment happen in the same
+  query/transaction. Flag it even if each individual call is well-tested in
+  isolation — the race is about what happens between two concurrent
+  requests, which a single-threaded unit test won't surface.
 - **Duplication and complexity** — logic that already exists elsewhere
   (`packages/analysis`, `packages/llm`, `packages/telemetry-core`) and is
   being reimplemented; functions doing too much; premature abstraction for a
