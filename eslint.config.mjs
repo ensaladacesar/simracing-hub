@@ -19,6 +19,15 @@ export default [
         {
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          // Tags, by dependency direction (lower in this list can depend on
+          // higher, never the other way): type:core (telemetry-core: shared
+          // types, no deps) -> type:parsers (game UDP parsers) -> type:tool
+          // (the lap simulator, used by analysis only for its test fixtures)
+          // -> type:analysis (corner detection, lap comparison) / type:llm
+          // (the debrief LLM provider, deliberately isolated: no deps on
+          // analysis or telemetry-core, so it stays swappable/testable on
+          // its own) -> type:app (ingest, dashboard: may depend on any of
+          // the above, nothing may depend on an app).
           depConstraints: [
             {
               sourceTag: 'type:core',
