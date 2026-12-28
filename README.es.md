@@ -137,7 +137,7 @@ Una sesión termina con uno de estos motivos: `race-off`, `timeout`, `car-change
 
 ## Próximos pasos
 
-Ver [docs/PLAN.md](docs/PLAN.md) y [docs/plan-users.md](docs/plan-users.md): configuración por usuario, compartir sesiones y telemetría en vivo entre usuarios, catálogos de pistas y autos, comparación de vueltas y mapas de pista.
+Ver [docs/PLAN.md](docs/PLAN.md) y [docs/plan-users.md](docs/plan-users.md): configuración por usuario, compartir sesiones y telemetría en vivo entre usuarios, catálogos de pistas y autos, comparación de vueltas y mapas de pista. [docs/README.md](docs/README.md) indexa todos los documentos del proyecto, incluidas las guías enlazadas arriba.
 
 ## Contribuir
 
