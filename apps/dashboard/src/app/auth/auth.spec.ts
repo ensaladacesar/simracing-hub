@@ -33,6 +33,7 @@ describe('authentication (dashboard)', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: '', component: Home, canActivate: [requireAuth] },
+          { path: 'x', component: Home, canActivate: [requireAuth] },
           { path: 'login', component: LoginPage, canActivate: [guestOnly] },
           { path: 'setup', component: Setup, canActivate: [guestOnly] },
         ]),
@@ -86,6 +87,30 @@ describe('authentication (dashboard)', () => {
     await answerState({ authEnabled: true, needsSetup: true });
     await done;
     expect(TestBed.inject(Router).url).toBe('/setup');
+  });
+
+  it('keeps the originally requested page as ?next= when redirecting to login', async () => {
+    const { done } = await navigate('/x');
+    await answerState({ authEnabled: true, needsSetup: false }, 401);
+    await done;
+    expect(decodeURIComponent(TestBed.inject(Router).url)).toBe(
+      '/login?next=/x',
+    );
+  });
+
+  it('sends a signed-out visitor on /login to /setup while setup is still needed', async () => {
+    const { done } = await navigate('/login');
+    // needsSetup:true means AuthService never calls /auth/me (nothing to check).
+    await answerState({ authEnabled: true, needsSetup: true });
+    await done;
+    expect(TestBed.inject(Router).url).toBe('/setup');
+  });
+
+  it('sends a signed-out visitor on /setup to /login once setup is done', async () => {
+    const { done } = await navigate('/setup');
+    await answerState({ authEnabled: true, needsSetup: false }, 401);
+    await done;
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
   it('lets signed-in users in and keeps them out of /login', async () => {

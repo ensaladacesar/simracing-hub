@@ -105,7 +105,7 @@ export function suspensionPercent(
       overflow: hidden;
     }
     .wheel:not([data-band='none']) {
-      --ink: #0d0f12;
+      --ink: var(--bg);
     }
     [data-band='cold'] {
       --band: #4fc3f7;
@@ -139,7 +139,7 @@ export function suspensionPercent(
       padding: 0.05rem 0.4rem;
       border-radius: 0.3rem;
       background: var(--band, transparent);
-      color: #0d0f12;
+      color: var(--bg);
     }
     .brake[data-band='none'] {
       color: inherit;
