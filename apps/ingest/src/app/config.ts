@@ -4,8 +4,20 @@ import {
   parseForza,
   type PacketParser,
 } from '@simracing/parsers';
+import { DEFAULT_CLAUDE_MODEL } from '@simracing/llm';
 import type { GameId } from '@simracing/telemetry-core';
 import type { RawCaptureOptions } from './raw-capture';
+
+export interface LlmConfig {
+  apiKey: string;
+  model: string;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  /** Per-call estimated-cost safety net; the actual cap is the token limits above. */
+  costCapUsd: number;
+  monthlyQuotaPerUser: number;
+  monthlyInstanceCapUsd: number;
+}
 
 export interface SourceConfig {
   game: GameId;
@@ -29,6 +41,8 @@ export interface IngestConfig {
   sessionTimeoutMs: number;
   /** Save raw packets for parser fixtures; off when RECORD_DIR is unset. */
   rawCapture?: RawCaptureOptions;
+  /** AI debrief feature; off when ANTHROPIC_API_KEY is unset. */
+  llm?: LlmConfig;
 }
 
 /**
@@ -121,6 +135,43 @@ export function loadConfig(
                 1_000_000,
               )
             : 3000,
+        }
+      : undefined,
+    llm: env['ANTHROPIC_API_KEY']
+      ? {
+          apiKey: env['ANTHROPIC_API_KEY'],
+          model: env['LLM_MODEL'] || DEFAULT_CLAUDE_MODEL,
+          maxOutputTokens: env['LLM_MAX_OUTPUT_TOKENS']
+            ? parseNumber(
+                'LLM_MAX_OUTPUT_TOKENS',
+                env['LLM_MAX_OUTPUT_TOKENS'],
+                1,
+                8000,
+              )
+            : 800,
+          timeoutMs:
+            (env['LLM_TIMEOUT_S']
+              ? parseNumber('LLM_TIMEOUT_S', env['LLM_TIMEOUT_S'], 1, 120)
+              : 20) * 1000,
+          costCapUsd: env['LLM_COST_CAP_USD']
+            ? parseNumber('LLM_COST_CAP_USD', env['LLM_COST_CAP_USD'], 0, 10)
+            : 0.03,
+          monthlyQuotaPerUser: env['LLM_MONTHLY_QUOTA_PER_USER']
+            ? parseNumber(
+                'LLM_MONTHLY_QUOTA_PER_USER',
+                env['LLM_MONTHLY_QUOTA_PER_USER'],
+                0,
+                100_000,
+              )
+            : 50,
+          monthlyInstanceCapUsd: env['LLM_MONTHLY_INSTANCE_CAP_USD']
+            ? parseNumber(
+                'LLM_MONTHLY_INSTANCE_CAP_USD',
+                env['LLM_MONTHLY_INSTANCE_CAP_USD'],
+                0,
+                10_000,
+              )
+            : 20,
         }
       : undefined,
   };

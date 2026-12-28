@@ -1,10 +1,12 @@
 import type { AddressInfo } from 'node:net';
+import { ClaudeProvider } from '@simracing/llm';
 import type { TelemetryEvent, TelemetryFrame } from '@simracing/telemetry-core';
 import { AuthService } from './auth/auth-service';
 import type { UserStore } from './auth/user-store';
 import type { IngestConfig } from './config';
 import { PgStore } from './db/pg-store';
 import type { TelemetryStore } from './db/store';
+import { DebriefService } from './debrief/debrief-service';
 import { createHttpServer, readCookie, SESSION_COOKIE } from './http-server';
 import type { Logger } from './logger';
 import { createRawCapture } from './raw-capture';
@@ -49,10 +51,24 @@ export async function startIngest(
   if (!auth) {
     logger.warn('No database: authentication is disabled (development only)');
   }
+  const debriefService =
+    store && config.llm
+      ? new DebriefService({
+          provider: new ClaudeProvider({
+            apiKey: config.llm.apiKey,
+            model: config.llm.model,
+            maxOutputTokens: config.llm.maxOutputTokens,
+            timeoutMs: config.llm.timeoutMs,
+          }),
+          store,
+          config: config.llm,
+        })
+      : null;
 
   const http = createHttpServer({
     auth,
     store,
+    debriefService,
     logger,
     health: () => ({
       status: 'ok',

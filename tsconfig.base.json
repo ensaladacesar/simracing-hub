@@ -17,6 +17,7 @@
       "@simracing/telemetry-core": ["./packages/telemetry-core/src/index.ts"],
       "@simracing/parsers": ["./packages/parsers/src/index.ts"],
       "@simracing/analysis": ["./packages/analysis/src/index.ts"],
+      "@simracing/llm": ["./packages/llm/src/index.ts"],
       "@simracing/simulator": ["./tools/simulator/src/lib/index.ts"]
     }
   },

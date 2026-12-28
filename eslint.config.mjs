@@ -34,6 +34,7 @@ export default [
                 'type:core',
                 'type:parsers',
                 'type:analysis',
+                'type:llm',
               ],
             },
             {
@@ -45,6 +46,10 @@ export default [
               // with known corner geometry to check detection against.
               sourceTag: 'type:analysis',
               onlyDependOnLibsWithTags: ['type:core', 'type:tool'],
+            },
+            {
+              sourceTag: 'type:llm',
+              onlyDependOnLibsWithTags: [],
             },
           ],
         },

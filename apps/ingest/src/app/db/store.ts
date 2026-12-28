@@ -33,6 +33,11 @@ export interface SampleRow {
   tireTempRr?: number;
 }
 
+export interface DebriefUsage {
+  count: number;
+  estimatedCostUsd: number;
+}
+
 export interface ListSessionsQuery {
   limit: number;
   /** Only sessions started before this time (for paging). */
@@ -54,5 +59,15 @@ export interface TelemetryStore {
   /** Marks a lap as the one to compare future laps on this track against. */
   setReferenceLap(trackId: string, lap: ReferenceLap): Promise<void>;
   getReferenceLap(trackId: string): Promise<ReferenceLap | null>;
+  /** This user's own debrief count/cost for `yearMonth` (e.g. "2026-12"). */
+  getUserDebriefUsage(userId: string, yearMonth: string): Promise<DebriefUsage>;
+  /** Every user's debrief count/cost combined, for the instance-wide cap. */
+  getInstanceDebriefUsage(yearMonth: string): Promise<DebriefUsage>;
+  /** Adds one call and its estimated cost to this user's monthly usage. */
+  recordDebriefUsage(
+    userId: string,
+    yearMonth: string,
+    costUsd: number,
+  ): Promise<void>;
   close(): Promise<void>;
 }
