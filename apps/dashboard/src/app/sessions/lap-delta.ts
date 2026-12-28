@@ -20,6 +20,7 @@ import { init, use, type ECharts } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { LapComparison } from '@simracing/analysis';
 import type { LapSample } from '@simracing/telemetry-core';
+import { THEME_COLORS } from '../theme-colors';
 import { formatDeltaS } from '../telemetry/format';
 import { SessionsService } from './sessions.service';
 import { buildTrackMap } from './track-map';
@@ -31,9 +32,6 @@ use([
   VisualMapComponent,
   CanvasRenderer,
 ]);
-
-const GREEN = '#00e676';
-const RED = '#ff1744';
 
 @Component({
   selector: 'app-lap-delta',
@@ -127,8 +125,8 @@ export class LapDelta {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly formatDeltaS = formatDeltaS;
-  protected readonly green = GREEN;
-  protected readonly red = RED;
+  protected readonly green = THEME_COLORS.green;
+  protected readonly red = THEME_COLORS.red;
 
   protected readonly sessionId: string;
   protected readonly lapNumber: number;
@@ -173,7 +171,7 @@ export class LapDelta {
             type: 'line',
             showSymbol: false,
             data: comparison.deltaByDistance.map((d) => [d.distanceM, d.deltaS]),
-            lineStyle: { color: '#ff9100' },
+            lineStyle: { color: THEME_COLORS.accent },
           },
         ],
       });
@@ -195,7 +193,9 @@ export class LapDelta {
           min: -maxAbsDelta,
           max: maxAbsDelta,
           seriesIndex: 0,
-          inRange: { color: [GREEN, '#8a919c', RED] },
+          inRange: {
+            color: [THEME_COLORS.green, THEME_COLORS.muted, THEME_COLORS.red],
+          },
         },
         series: [
           {

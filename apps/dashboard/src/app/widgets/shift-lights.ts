@@ -71,8 +71,8 @@ const COUNT = 12;
       box-shadow: 0 0 12px var(--led);
     }
     .flash {
-      background: #2979ff;
-      box-shadow: 0 0 14px #2979ff;
+      background: var(--blue);
+      box-shadow: 0 0 14px var(--blue);
       animation: blink 0.12s steps(1) infinite alternate;
     }
     @keyframes blink {
@@ -90,7 +90,11 @@ export class ShiftLights {
   readonly fraction = input<number>();
 
   protected readonly colors = Array.from({ length: COUNT }, (_, i) =>
-    i < COUNT * 0.4 ? '#00e676' : i < COUNT * 0.75 ? '#ffd600' : '#ff1744',
+    i < COUNT * 0.4
+      ? 'var(--green)'
+      : i < COUNT * 0.75
+        ? 'var(--yellow)'
+        : 'var(--red)',
   );
   protected readonly state = computed(() => {
     const fraction = this.fraction();
