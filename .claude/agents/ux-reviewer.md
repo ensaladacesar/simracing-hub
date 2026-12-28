@@ -43,12 +43,23 @@ otherwise static review of templates/styles is enough; don't claim to have
   color use per data series across screens (don't reassign colors
   arbitrarily per chart), readable axis/legend labels, sensible default
   zoom/scale for telemetry data (don't let noise dominate the visual range).
+  If a chart encodes meaning in color alone (e.g. a `visualMap`
+  green/red gradient for faster/slower), check there's a legend or caption
+  for it — `show: false` on the `visualMap` with no on-screen explanation
+  is a finding, not just a style nit.
 - **Usability of flows** — for a feature end-to-end (e.g. marking a
   reference lap, requesting an AI debrief, switching between sessions):
   is the current state (loading, empty, error, disabled-because-not-
   configured like a missing `ANTHROPIC_API_KEY`) visible to the user, or
   does the UI go silent/ambiguous? A 503/429 from the API with no visible
-  UI state for it is a usability bug, not just a backend detail.
+  UI state for it is a usability bug, not just a backend detail. This
+  project already has a reference implementation of this done right —
+  `apps/dashboard/src/app/auth/login-page.ts` (a `busy` signal that
+  disables the submit button mid-request, and a `role="alert"` error
+  message). When a mutating action elsewhere (e.g. `markReference` in
+  `session-detail.ts`) has no equivalent busy/error state, cite this file
+  as the existing pattern it should match, not a generic "add a spinner"
+  suggestion.
 - **Accessibility basics** — semantic HTML over div soup where it matters
   (buttons are `<button>`, form inputs have labels), sufficient color
   contrast for status/alert text (not just decorative chart colors), and
@@ -57,7 +68,13 @@ otherwise static review of templates/styles is enough; don't claim to have
 - **Self-hosted context** — this app is used on a TV/monitor in a sim rig
   and on a phone/tablet checking results after a session; a review should
   consider both a large-screen dashboard view and a small-screen one, not
-  assume desktop-only.
+  assume desktop-only. `apps/dashboard/src/app/live/live-dashboard.scss`
+  has real phone/tablet/TV breakpoints — treat it as the project's own
+  responsive baseline. A data-dense screen built as a plain HTML `<table>`
+  with no `overflow-x` handling and no narrower breakpoint (check for
+  `@media` rules in its styles) will very likely overflow or become
+  unreadable on a phone; flag that explicitly rather than assuming a
+  table "just reflows".
 
 ## Severity
 
