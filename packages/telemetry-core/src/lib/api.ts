@@ -77,3 +77,57 @@ export interface AuthState {
 
 /** Minimum password length, enforced by both the server and the forms. */
 export const PASSWORD_MIN_LENGTH = 10;
+
+// --- AI coach (/api/coach): driver memory and practice plans ---
+
+/** One past observation the coach keeps about a driver, on a given track. */
+export interface DriverMemoryEntry {
+  /** ISO 8601. */
+  at: string;
+  cornerIndex?: number;
+  /** What was wrong, in the coach's own words. */
+  issue: string;
+  /** The advice given at the time. */
+  advice: string;
+  /** Whether a later session showed the advice helped; unset = not yet judged. */
+  worked?: boolean;
+}
+
+/** Everything the coach remembers about one driver on one track. */
+export interface DriverMemory {
+  userId: string;
+  trackId: string;
+  /** Oldest first. */
+  entries: DriverMemoryEntry[];
+  updatedAt: string;
+}
+
+export type PracticePlanStatus = 'proposed' | 'accepted' | 'rejected';
+
+export interface PracticePlanFocus {
+  cornerIndex: number;
+  /** Short, actionable, in Spanish — same tone as the debrief tips. */
+  action: string;
+}
+
+/**
+ * A practice plan the coach proposes after analyzing a session; the driver
+ * accepts it as is, edits it, or rejects it. It only becomes the next
+ * session's goal once accepted.
+ */
+export interface PracticePlan {
+  id: string;
+  userId: string;
+  trackId: string;
+  /** The session the plan was derived from. */
+  sessionId: string;
+  status: PracticePlanStatus;
+  /** One or two sentences, in Spanish. */
+  summary: string;
+  /** Worst corners first; at most a handful. */
+  focus: PracticePlanFocus[];
+  proposedAt: string;
+  decidedAt?: string;
+  /** True if the driver edited the plan before accepting it. */
+  edited: boolean;
+}

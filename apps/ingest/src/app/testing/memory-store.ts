@@ -1,5 +1,8 @@
 import type {
+  DriverMemory,
+  DriverMemoryEntry,
   LapSample,
+  PracticePlan,
   ReferenceLap,
   SessionDetail,
   TelemetryEvent,
@@ -15,6 +18,8 @@ import type {
 import type {
   DebriefUsage,
   ListSessionsQuery,
+  NewPracticePlan,
+  PracticePlanDecision,
   SampleRow,
   TelemetryStore,
 } from '../db/store';
@@ -28,6 +33,9 @@ export class MemoryStore implements TelemetryStore, UserStore {
   readonly referenceLaps = new Map<string, ReferenceLap>();
   /** Keyed by `${userId}:${yearMonth}`. */
   readonly debriefUsage = new Map<string, DebriefUsage>();
+  /** Keyed by `${userId}:${trackId}`. */
+  readonly driverMemory = new Map<string, DriverMemory>();
+  readonly practicePlans = new Map<string, PracticePlan>();
   failWrites = false;
   /** Overridable clock for session expiry. */
   now = () => Date.now();
@@ -198,6 +206,71 @@ export class MemoryStore implements TelemetryStore, UserStore {
       count: current.count + 1,
       estimatedCostUsd: current.estimatedCostUsd + costUsd,
     });
+  }
+
+  async getDriverMemory(
+    userId: string,
+    trackId: string,
+  ): Promise<DriverMemory | null> {
+    return this.driverMemory.get(`${userId}:${trackId}`) ?? null;
+  }
+
+  async appendDriverMemoryEntry(
+    userId: string,
+    trackId: string,
+    entry: DriverMemoryEntry,
+  ): Promise<void> {
+    const key = `${userId}:${trackId}`;
+    const current = this.driverMemory.get(key);
+    this.driverMemory.set(key, {
+      userId,
+      trackId,
+      entries: [...(current?.entries ?? []), entry],
+      updatedAt: new Date(this.now()).toISOString(),
+    });
+  }
+
+  async createPracticePlan(plan: NewPracticePlan): Promise<PracticePlan> {
+    const created: PracticePlan = {
+      id: randomUUID(),
+      userId: plan.userId,
+      trackId: plan.trackId,
+      sessionId: plan.sessionId,
+      status: 'proposed',
+      summary: plan.summary,
+      focus: plan.focus,
+      proposedAt: new Date(this.now()).toISOString(),
+      edited: false,
+    };
+    this.practicePlans.set(created.id, created);
+    return created;
+  }
+
+  async getPracticePlan(id: string): Promise<PracticePlan | null> {
+    return this.practicePlans.get(id) ?? null;
+  }
+
+  async decidePracticePlan(
+    id: string,
+    decision: PracticePlanDecision,
+  ): Promise<PracticePlan | null> {
+    const current = this.practicePlans.get(id);
+    if (!current || current.status !== 'proposed') {
+      return null;
+    }
+    const updated: PracticePlan = {
+      ...current,
+      status: decision.status,
+      summary: decision.summary ?? current.summary,
+      focus: decision.focus ?? current.focus,
+      edited:
+        current.edited ||
+        decision.summary !== undefined ||
+        decision.focus !== undefined,
+      decidedAt: new Date(this.now()).toISOString(),
+    };
+    this.practicePlans.set(id, updated);
+    return updated;
   }
 
   async close(): Promise<void> {
