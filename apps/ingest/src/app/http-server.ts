@@ -1,11 +1,10 @@
 import fastifyCookie from '@fastify/cookie';
-import { compareLaps, type CompareSample } from '@simracing/analysis';
+import { compareLaps, toCompareSamples } from '@simracing/analysis';
 import {
   API_PREFIX,
   PASSWORD_MIN_LENGTH,
   type AuthState,
   type AuthUser,
-  type LapSample,
 } from '@simracing/telemetry-core';
 import Fastify, {
   type FastifyInstance,
@@ -17,11 +16,8 @@ import { SESSION_TTL_MS, type AuthService } from './auth/auth-service';
 import { PASSWORD_MAX_LENGTH } from './auth/passwords';
 import { createRateLimiter } from './auth/rate-limit';
 import type { TelemetryStore } from './db/store';
-import {
-  InstanceCapExceededError,
-  QuotaExceededError,
-  type DebriefService,
-} from './debrief/debrief-service';
+import type { DebriefService } from './debrief/debrief-service';
+import { InstanceCapExceededError, QuotaExceededError } from './llm-usage';
 import type { Logger } from './logger';
 
 export const SESSION_COOKIE = 'srh_session';
@@ -341,37 +337,6 @@ function parseLapRef(ref: string, defaultSessionId: string): [string, number] {
     uuid.parse(ref.slice(0, sep)),
     z.coerce.number().int().min(0).parse(ref.slice(sep + 1)),
   ];
-}
-
-/** Drops samples missing a field `compareLaps` needs, then sorts by distance. */
-function toCompareSamples(rows: LapSample[]): CompareSample[] {
-  return rows
-    .filter(
-      (
-        r,
-      ): r is LapSample &
-        Required<
-          Pick<
-            LapSample,
-            'lapDistanceM' | 'lapTimeS' | 'speedMps' | 'steer' | 'accelLat' | 'brake'
-          >
-        > =>
-        r.lapDistanceM !== undefined &&
-        r.lapTimeS !== undefined &&
-        r.speedMps !== undefined &&
-        r.steer !== undefined &&
-        r.accelLat !== undefined &&
-        r.brake !== undefined,
-    )
-    .map((r) => ({
-      lapDistanceM: r.lapDistanceM,
-      lapTimeS: r.lapTimeS,
-      speedMps: r.speedMps,
-      steer: r.steer,
-      accelLat: r.accelLat,
-      brake: r.brake,
-    }))
-    .sort((a, b) => a.lapDistanceM - b.lapDistanceM);
 }
 
 function registerAuthRoutes(
