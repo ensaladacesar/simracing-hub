@@ -5,13 +5,9 @@ import type {
   LlmProvider,
 } from '@simracing/llm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { InstanceCapExceededError, QuotaExceededError } from '../llm-usage';
 import { MemoryStore } from '../testing/memory-store';
-import {
-  buildDebriefRequest,
-  DebriefService,
-  InstanceCapExceededError,
-  QuotaExceededError,
-} from './debrief-service';
+import { buildDebriefRequest, DebriefService } from './debrief-service';
 
 const FIXED_NOW = Date.parse('2026-12-15T00:00:00Z');
 

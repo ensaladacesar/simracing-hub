@@ -8,11 +8,11 @@ import {
 } from '@simracing/llm';
 import type { LlmConfig } from '../config';
 import type { TelemetryStore } from '../db/store';
-
-/** The monthly per-user debrief quota has been used up. */
-export class QuotaExceededError extends Error {}
-/** The instance-wide monthly cost cap has been reached; disabled until next month. */
-export class InstanceCapExceededError extends Error {}
+import {
+  formatYearMonth,
+  InstanceCapExceededError,
+  QuotaExceededError,
+} from '../llm-usage';
 
 /** Worst corners first; the model gets no more than this many. */
 const TOP_CORNERS = 3;
@@ -94,10 +94,4 @@ export function buildDebriefRequest(
       }),
     );
   return { trackId, deltaTotalS: comparison.deltaTotalS, corners };
-}
-
-/** "2026-12", UTC so it matches a server running in any timezone the same way. */
-function formatYearMonth(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
