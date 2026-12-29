@@ -1,5 +1,9 @@
 import type {
+  DriverMemory,
+  DriverMemoryEntry,
   LapSample,
+  PracticePlan,
+  PracticePlanFocus,
   ReferenceLap,
   SessionDetail,
   SessionSummary,
@@ -44,6 +48,21 @@ export interface ListSessionsQuery {
   before?: Date;
 }
 
+export interface NewPracticePlan {
+  userId: string;
+  trackId: string;
+  sessionId: string;
+  summary: string;
+  focus: PracticePlanFocus[];
+}
+
+export interface PracticePlanDecision {
+  status: 'accepted' | 'rejected';
+  /** Present when the driver edited the plan before accepting it. */
+  summary?: string;
+  focus?: PracticePlanFocus[];
+}
+
 /** Persistence used by ingest; the Postgres implementation is in pg-store.ts. */
 export interface TelemetryStore {
   recordEvent(event: TelemetryEvent): Promise<void>;
@@ -69,5 +88,20 @@ export interface TelemetryStore {
     yearMonth: string,
     costUsd: number,
   ): Promise<void>;
+  /** Null if the coach has no memory of this driver on this track yet. */
+  getDriverMemory(userId: string, trackId: string): Promise<DriverMemory | null>;
+  /** Appends one entry to the driver's memory for this track (creates it if needed). */
+  appendDriverMemoryEntry(
+    userId: string,
+    trackId: string,
+    entry: DriverMemoryEntry,
+  ): Promise<void>;
+  createPracticePlan(plan: NewPracticePlan): Promise<PracticePlan>;
+  getPracticePlan(id: string): Promise<PracticePlan | null>;
+  /** Null if the plan doesn't exist or isn't still `proposed`. */
+  decidePracticePlan(
+    id: string,
+    decision: PracticePlanDecision,
+  ): Promise<PracticePlan | null>;
   close(): Promise<void>;
 }

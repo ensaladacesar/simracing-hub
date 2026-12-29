@@ -129,4 +129,41 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 5,
+    name: 'coach: driver memory and practice plans',
+    sql: /* sql */ `
+      -- One row per (driver, track): a running JSONB log of past issues,
+      -- advice given, and whether it worked. Read and appended to by the
+      -- coach agent, never queried by SQL predicates on its contents, so a
+      -- JSONB array is simpler here than a child table.
+      CREATE TABLE driver_memory (
+        user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        track_id    text NOT NULL,
+        entries     jsonb NOT NULL DEFAULT '[]',
+        updated_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, track_id)
+      );
+
+      -- A practice plan the coach proposed, pending the driver's accept,
+      -- edit, or reject. Unlike reference_laps, every proposal is kept (not
+      -- just the latest), so the coach's memory can later judge whether the
+      -- advice worked.
+      CREATE TABLE practice_plans (
+        id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        track_id     text NOT NULL,
+        session_id   uuid NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        status       text NOT NULL DEFAULT 'proposed'
+                       CHECK (status IN ('proposed', 'accepted', 'rejected')),
+        summary      text NOT NULL,
+        focus        jsonb NOT NULL,
+        proposed_at  timestamptz NOT NULL DEFAULT now(),
+        decided_at   timestamptz,
+        edited       boolean NOT NULL DEFAULT false
+      );
+      CREATE INDEX practice_plans_user_track_idx
+        ON practice_plans (user_id, track_id, proposed_at DESC);
+    `,
+  },
 ];

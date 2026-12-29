@@ -1,6 +1,10 @@
 import {
   isGameId,
+  type DriverMemory,
+  type DriverMemoryEntry,
   type LapSample,
+  type PracticePlan,
+  type PracticePlanFocus,
   type ReferenceLap,
   type SessionDetail,
   type SessionSummary,
@@ -20,6 +24,8 @@ import { MIGRATIONS } from './migrations';
 import type {
   DebriefUsage,
   ListSessionsQuery,
+  NewPracticePlan,
+  PracticePlanDecision,
   SampleRow,
   TelemetryStore,
 } from './store';
@@ -323,6 +329,107 @@ export class PgStore implements TelemetryStore, UserStore {
     );
   }
 
+  async getDriverMemory(
+    userId: string,
+    trackId: string,
+  ): Promise<DriverMemory | null> {
+    const { rows } = await this.pool.query<{
+      entries: DriverMemoryEntry[];
+      updated_at: Date;
+    }>(
+      'SELECT entries, updated_at FROM driver_memory WHERE user_id = $1 AND track_id = $2',
+      [userId, trackId],
+    );
+    return rows[0]
+      ? {
+          userId,
+          trackId,
+          entries: rows[0].entries,
+          updatedAt: rows[0].updated_at.toISOString(),
+        }
+      : null;
+  }
+
+  async appendDriverMemoryEntry(
+    userId: string,
+    trackId: string,
+    entry: DriverMemoryEntry,
+  ): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO driver_memory (user_id, track_id, entries, updated_at)
+       VALUES ($1, $2, $3::jsonb, now())
+       ON CONFLICT (user_id, track_id)
+       DO UPDATE SET entries = driver_memory.entries || $3::jsonb,
+                      updated_at = now()`,
+      [userId, trackId, JSON.stringify([entry])],
+    );
+  }
+
+  async createPracticePlan(plan: NewPracticePlan): Promise<PracticePlan> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      status: PracticePlan['status'];
+      proposed_at: Date;
+    }>(
+      `INSERT INTO practice_plans (user_id, track_id, session_id, summary, focus)
+       VALUES ($1, $2, $3, $4, $5::jsonb)
+       RETURNING id, status, proposed_at`,
+      [
+        plan.userId,
+        plan.trackId,
+        plan.sessionId,
+        plan.summary,
+        JSON.stringify(plan.focus),
+      ],
+    );
+    const row = rows[0];
+    return {
+      id: row.id,
+      userId: plan.userId,
+      trackId: plan.trackId,
+      sessionId: plan.sessionId,
+      status: row.status,
+      summary: plan.summary,
+      focus: plan.focus,
+      proposedAt: row.proposed_at.toISOString(),
+      edited: false,
+    };
+  }
+
+  async getPracticePlan(id: string): Promise<PracticePlan | null> {
+    const { rows } = await this.pool.query<PracticePlanRow>(
+      `SELECT id, user_id, track_id, session_id, status, summary, focus,
+              proposed_at, decided_at, edited
+       FROM practice_plans WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ? toPracticePlan(rows[0]) : null;
+  }
+
+  async decidePracticePlan(
+    id: string,
+    decision: PracticePlanDecision,
+  ): Promise<PracticePlan | null> {
+    const { rows } = await this.pool.query<PracticePlanRow>(
+      `UPDATE practice_plans
+       SET status = $2,
+           summary = coalesce($3, summary),
+           focus = coalesce($4::jsonb, focus),
+           edited = edited OR $3 IS NOT NULL OR $4 IS NOT NULL,
+           decided_at = now()
+       WHERE id = $1 AND status = 'proposed'
+       RETURNING id, user_id, track_id, session_id, status, summary, focus,
+                 proposed_at, decided_at, edited`,
+      [
+        id,
+        decision.status,
+        decision.summary ?? null,
+        decision.focus ? JSON.stringify(decision.focus) : null,
+      ],
+    );
+    return rows[0] ? toPracticePlan(rows[0]) : null;
+  }
+
   // --- Users and login sessions ---------------------------------------------
 
   async countUsers(): Promise<number> {
@@ -478,6 +585,34 @@ function toSessionSummary(row: SessionRow): SessionSummary {
     lapCount: row.lap_count,
     bestLapS: row.best_lap_s,
   }) as SessionSummary;
+}
+
+interface PracticePlanRow {
+  id: string;
+  user_id: string;
+  track_id: string;
+  session_id: string;
+  status: PracticePlan['status'];
+  summary: string;
+  focus: PracticePlanFocus[];
+  proposed_at: Date;
+  decided_at: Date | null;
+  edited: boolean;
+}
+
+function toPracticePlan(row: PracticePlanRow): PracticePlan {
+  return dropNulls({
+    id: row.id,
+    userId: row.user_id,
+    trackId: row.track_id,
+    sessionId: row.session_id,
+    status: row.status,
+    summary: row.summary,
+    focus: row.focus,
+    proposedAt: row.proposed_at.toISOString(),
+    decidedAt: row.decided_at?.toISOString(),
+    edited: row.edited,
+  }) as PracticePlan;
 }
 
 /** JSON responses omit missing values instead of sending nulls. */
