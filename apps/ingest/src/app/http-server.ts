@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { SESSION_TTL_MS, type AuthService } from './auth/auth-service';
 import { PASSWORD_MAX_LENGTH } from './auth/passwords';
 import { createRateLimiter } from './auth/rate-limit';
+import { practicePlanFocusSchema } from './coach/coach-agent';
+import type { CoachService } from './coach/coach-service';
 import type { TelemetryStore } from './db/store';
 import type { DebriefService } from './debrief/debrief-service';
 import { InstanceCapExceededError, QuotaExceededError } from './llm-usage';
@@ -43,6 +45,8 @@ export interface HttpServerOptions {
   store: TelemetryStore | null;
   /** Null when there is no ANTHROPIC_API_KEY: debrief endpoint answers 503. */
   debriefService: DebriefService | null;
+  /** Null when there is no ANTHROPIC_API_KEY: coach endpoints answer 503. */
+  coachService: CoachService | null;
   health: () => unknown;
   logger: Logger;
 }
@@ -82,6 +86,12 @@ const debriefBody = z.object({
   lapNumber: z.coerce.number().int().min(0),
   ref: z.string().min(1).optional(),
 });
+const decidePracticePlanBody = z.object({
+  status: z.enum(['accepted', 'rejected']),
+  /** Present when the driver edited the plan before accepting it. */
+  summary: z.string().min(1).max(600).optional(),
+  focus: z.array(practicePlanFocusSchema).min(1).max(5).optional(),
+});
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
@@ -91,7 +101,7 @@ const MAX_LIMIT = 500;
  * WebSocket attaches to `app.server` separately (ws-gateway.ts).
  */
 export function createHttpServer(options: HttpServerOptions): FastifyInstance {
-  const { auth, store, debriefService, logger } = options;
+  const { auth, store, debriefService, coachService, logger } = options;
   // Behind nginx (and Cloudflare): trust X-Forwarded-* for protocol and IP.
   const app = Fastify({
     logger: false,
@@ -297,6 +307,88 @@ export function createHttpServer(options: HttpServerOptions): FastifyInstance {
         }
         throw err;
       }
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    `${API_PREFIX}/sessions/:id/coach`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      if (!coachService) {
+        return reply
+          .code(503)
+          .send({ error: 'coach is disabled (no ANTHROPIC_API_KEY)' });
+      }
+      if (!request.auth) return reply.code(401).send({ error: 'not authenticated' });
+
+      const id = uuid.parse(request.params.id);
+      const session = await s.getSession(id);
+      if (!session) return reply.code(404).send({ error: 'session not found' });
+      if (!session.trackId) {
+        return reply
+          .code(422)
+          .send({ error: 'session has no track; cannot propose a practice plan' });
+      }
+
+      try {
+        const plan = await coachService.proposePlan(
+          request.auth.user.id,
+          session.trackId,
+          id,
+        );
+        return reply.code(201).send(plan);
+      } catch (err) {
+        if (err instanceof QuotaExceededError) {
+          return reply.code(429).send({ error: 'monthly AI quota exceeded' });
+        }
+        if (err instanceof InstanceCapExceededError) {
+          return reply
+            .code(503)
+            .send({ error: 'instance AI budget exceeded for this month' });
+        }
+        throw err;
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    `${API_PREFIX}/coach/plans/:id`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      if (!request.auth) return reply.code(401).send({ error: 'not authenticated' });
+
+      const id = uuid.parse(request.params.id);
+      const plan = await s.getPracticePlan(id);
+      if (!plan || plan.userId !== request.auth.user.id) {
+        return reply.code(404).send({ error: 'practice plan not found' });
+      }
+      return plan;
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    `${API_PREFIX}/coach/plans/:id`,
+    async (request, reply) => {
+      const s = requireStore(reply);
+      if (!s) return reply;
+      if (!request.auth) return reply.code(401).send({ error: 'not authenticated' });
+
+      const id = uuid.parse(request.params.id);
+      const existing = await s.getPracticePlan(id);
+      if (!existing || existing.userId !== request.auth.user.id) {
+        return reply.code(404).send({ error: 'practice plan not found' });
+      }
+
+      const body = decidePracticePlanBody.parse(request.body);
+      const plan = await s.decidePracticePlan(id, body);
+      if (!plan) {
+        return reply
+          .code(409)
+          .send({ error: 'practice plan already decided' });
+      }
+      return plan;
     },
   );
 
