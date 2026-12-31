@@ -3,6 +3,8 @@ import { ClaudeProvider } from '@simracing/llm';
 import type { TelemetryEvent, TelemetryFrame } from '@simracing/telemetry-core';
 import { AuthService } from './auth/auth-service';
 import type { UserStore } from './auth/user-store';
+import { ClaudeCoachAgent } from './coach/claude-coach-agent';
+import { CoachService } from './coach/coach-service';
 import type { IngestConfig } from './config';
 import { PgStore } from './db/pg-store';
 import type { TelemetryStore } from './db/store';
@@ -64,11 +66,27 @@ export async function startIngest(
           config: config.llm,
         })
       : null;
+  const coachService =
+    store && config.llm
+      ? new CoachService({
+          // Not config.llm.maxOutputTokens/timeoutMs: those are tuned for
+          // debrief's single small-output call, not the coach's multi-turn
+          // tool loop. ClaudeCoachAgent's own defaults apply instead.
+          agent: new ClaudeCoachAgent({
+            apiKey: config.llm.apiKey,
+            model: config.llm.model,
+            store,
+          }),
+          store,
+          config: config.llm,
+        })
+      : null;
 
   const http = createHttpServer({
     auth,
     store,
     debriefService,
+    coachService,
     logger,
     health: () => ({
       status: 'ok',
