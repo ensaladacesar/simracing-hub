@@ -67,6 +67,10 @@
     "serve": {
       "continuous": true,
       "dependsOn": ["^build"]
+    },
+    "eval": {
+      "command": "tsx src/eval-runner.ts",
+      "options": { "cwd": "apps/ingest" }
     }
   }
 }
