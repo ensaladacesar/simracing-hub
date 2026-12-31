@@ -41,5 +41,11 @@ export const appRoutes: Route[] = [
     canActivate: [requireAuth],
     loadComponent: () => import('./sessions/lap-delta').then((m) => m.LapDelta),
   },
+  {
+    path: 'sessions/:id/coach',
+    title: 'Plan de práctica · SimRacing Hub',
+    canActivate: [requireAuth],
+    loadComponent: () => import('./coach/coach-plan').then((m) => m.CoachPlan),
+  },
   { path: '**', redirectTo: '' },
 ];

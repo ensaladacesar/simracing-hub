@@ -13,6 +13,12 @@ import { SessionsService } from './sessions.service';
     } @else if (session(); as s) {
       <h1>{{ s.game }} · {{ s.trackId ?? 'pista desconocida' }}</h1>
 
+      @if (s.trackId) {
+        <a class="coach-link" [routerLink]="['/sessions', s.id, 'coach']"
+          >Pedir plan de práctica</a
+        >
+      }
+
       <table>
         <thead>
           <tr>
@@ -85,6 +91,10 @@ import { SessionsService } from './sessions.service';
     a {
       color: var(--accent);
       text-decoration: none;
+    }
+    .coach-link {
+      display: inline-block;
+      margin-bottom: 1rem;
     }
     .digits {
       font-family: var(--font-digits);
