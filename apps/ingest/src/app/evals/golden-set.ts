@@ -20,7 +20,6 @@ const FAULT_KINDS: Fault['kind'][] = ['late-brake', 'timid-exit'];
  * find, the same way a real driver's session would.
  */
 export interface GoldenCase {
-  id: string;
   userId: string;
   trackId: string;
   /** The session the coach agent should be asked to analyze. */
@@ -92,7 +91,7 @@ function buildCase(index: number, track: Track): GoldenCase {
   const cornerCount = track.corners.length;
   const faultCorner = (index % cornerCount) + 1;
   const kind = FAULT_KINDS[index % FAULT_KINDS.length];
-  const meters = 10 + Math.round(pseudoRandom(index) * 20); // 10..30
+  const meters = 10 + Math.round(pseudoRandom(index) * 20); // roughly 10..30
   const fault: Fault = { kind, corner: faultCorner, meters };
 
   const store = new MemoryStore();
@@ -134,7 +133,6 @@ function buildCase(index: number, track: Track): GoldenCase {
   store.referenceLaps.set(trackId, { sessionId: refSessionId, lapNumber: 1 });
 
   return {
-    id: trackId,
     userId,
     trackId,
     sessionId: testSessionId,
