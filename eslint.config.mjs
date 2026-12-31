@@ -44,6 +44,10 @@ export default [
                 'type:parsers',
                 'type:analysis',
                 'type:llm',
+                // The eval harness (ingest) reuses the simulator's fault
+                // injection to generate golden-set cases with known ground
+                // truth, same purpose as analysis's own test fixtures.
+                'type:tool',
               ],
             },
             {
